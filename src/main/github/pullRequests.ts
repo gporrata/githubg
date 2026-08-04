@@ -391,18 +391,23 @@ export const rerunPullRequestWorkflowRuns = async (
 export const fetchOpenPullRequestsForAuthors = async (
   authorLogins: string[],
 ): Promise<PullRequestSummary[]> => {
-  const batches = await Promise.all(
-    authorLogins.map(async (login) => {
-      const [openPullRequests, mergedTodayPullRequests] = await Promise.all([
-        fetchOpenPullRequestsBySearchQuery(`is:pr is:open archived:false author:${login}`),
-        fetchMergedTodayPullRequestsForAuthor(login),
-      ]);
+  const uniqueAuthorLogins = [...new Set(authorLogins)];
 
-      return [...openPullRequests, ...mergedTodayPullRequests];
-    }),
+  if (uniqueAuthorLogins.length === 0) {
+    return [];
+  }
+
+  const authorFilter = uniqueAuthorLogins.map((login) => `author:${login}`).join(' OR ');
+  const [openPullRequests, mergedTodayPullRequests] = await Promise.all([
+    fetchOpenPullRequestsBySearchQuery(`is:pr is:open archived:false (${authorFilter})`),
+    fetchOpenPullRequestsBySearchQuery(
+      `is:pr is:merged archived:false merged:>=${githubDate(startOfToday())} (${authorFilter})`,
+    ),
+  ]);
+
+  return dedupePullRequests([...openPullRequests, ...mergedTodayPullRequests]).sort(
+    comparePullRequests,
   );
-
-  return dedupePullRequests(batches.flat()).sort(comparePullRequests);
 };
 
 export const fetchOpenPullRequestsForTeamMembers = async (): Promise<PullRequestSummary[]> => {

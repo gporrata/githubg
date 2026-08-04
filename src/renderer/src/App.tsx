@@ -14,6 +14,11 @@ import { PullRequestCard } from './components/PullRequestCard';
 
 type TabId = 'open-prs' | 'reviews' | 'jira';
 
+type ReviewPullRequestGroup = {
+  authorLogin: string | null;
+  pullRequests: PullRequestSummary[];
+};
+
 const tabs: Array<{ id: TabId; label: string }> = [
   { id: 'open-prs', label: 'Open PRs' },
   { id: 'jira', label: 'Jira' },
@@ -58,6 +63,40 @@ const pullRequestMatchesTicket = (pullRequest: PullRequestSummary, ticketKey: st
   );
 };
 
+const groupReviewPullRequests = (pullRequests: PullRequestSummary[]): ReviewPullRequestGroup[] => {
+  const groups = new Map<string | null, PullRequestSummary[]>();
+
+  for (const pullRequest of pullRequests) {
+    const group = groups.get(pullRequest.authorLogin);
+
+    if (group) {
+      group.push(pullRequest);
+    } else {
+      groups.set(pullRequest.authorLogin, [pullRequest]);
+    }
+  }
+
+  return [...groups.entries()]
+    .map(([authorLogin, groupedPullRequests]) => ({
+      authorLogin,
+      pullRequests: groupedPullRequests,
+    }))
+    .sort((left, right) => {
+      if (left.authorLogin === null && right.authorLogin !== null) {
+        return 1;
+      }
+
+      if (left.authorLogin !== null && right.authorLogin === null) {
+        return -1;
+      }
+
+      return (left.authorLogin ?? '').localeCompare(right.authorLogin ?? '', undefined, {
+        numeric: true,
+        sensitivity: 'base',
+      });
+    });
+};
+
 export const App = (): JSX.Element => {
   const [activeTab, setActiveTab] = useState<TabId>('open-prs');
   const [openPullRequests, setOpenPullRequests] = useState<PullRequestSummary[]>([]);
@@ -70,8 +109,7 @@ export const App = (): JSX.Element => {
   const [isJiraRefreshing, setIsJiraRefreshing] = useState(false);
   const [jiraLoadError, setJiraLoadError] = useState<string | null>(null);
   const [jiraAuthState, setJiraAuthState] = useState<JiraAuthState | null>(null);
-  const [jiraCredentials, setJiraCredentials] =
-    useState<JiraCredentials>(emptyJiraCredentials);
+  const [jiraCredentials, setJiraCredentials] = useState<JiraCredentials>(emptyJiraCredentials);
   const [jiraTokenError, setJiraTokenError] = useState<string | null>(null);
   const [isJiraVerifying, setIsJiraVerifying] = useState(false);
   const [verifiedJiraCredentialsKey, setVerifiedJiraCredentialsKey] = useState<string | null>(null);
@@ -91,6 +129,7 @@ export const App = (): JSX.Element => {
   const refreshInFlight = useRef(false);
   const jiraRefreshInFlight = useRef(false);
   const activePullRequests = activeTab === 'open-prs' ? openPullRequests : reviewPullRequests;
+  const reviewPullRequestGroups = groupReviewPullRequests(reviewPullRequests);
   const jiraCredentialsKey = [
     jiraCredentials.siteUrl.trim().replace(/\/+$/, ''),
     jiraCredentials.email.trim(),
@@ -98,8 +137,8 @@ export const App = (): JSX.Element => {
   ].join('|');
   const isJiraCredentialsComplete = Boolean(
     jiraCredentials.siteUrl.trim() &&
-      jiraCredentials.email.trim() &&
-      jiraCredentials.apiToken.trim(),
+    jiraCredentials.email.trim() &&
+    jiraCredentials.apiToken.trim(),
   );
   const isJiraConnected =
     Boolean(jiraAuthState?.isAuthenticated) && verifiedJiraCredentialsKey === jiraCredentialsKey;
@@ -493,7 +532,9 @@ export const App = (): JSX.Element => {
                           />
                         ) : null}
                       </span>
-                      {jiraTokenError ? <span className="field-error">{jiraTokenError}</span> : null}
+                      {jiraTokenError ? (
+                        <span className="field-error">{jiraTokenError}</span>
+                      ) : null}
                     </label>
                   </div>
                 </div>
@@ -509,7 +550,9 @@ export const App = (): JSX.Element => {
               ) : !isJiraConnected ? (
                 <div className="empty-list empty-list--setup">
                   <div className="setup-state">
-                    <strong>{isJiraVerifying ? 'Verifying Jira access.' : 'Jira is not connected.'}</strong>
+                    <strong>
+                      {isJiraVerifying ? 'Verifying Jira access.' : 'Jira is not connected.'}
+                    </strong>
                     <span>
                       {jiraTokenError
                         ? 'Fix the token or account details above.'
@@ -549,15 +592,37 @@ export const App = (): JSX.Element => {
                 <div className="empty-list">Loading pull requests.</div>
               ) : activePullRequests.length > 0 ? (
                 <div className="pr-list">
-                  {activePullRequests.map((pullRequest) => (
-                    <PullRequestCard
-                      draftBorder={activeTab === 'open-prs' && pullRequest.isDraft}
-                      key={pullRequest.id}
-                      highlighted={highlightedPullRequestId === pullRequest.id}
-                      onPullRequestChanged={refreshPullRequests}
-                      pullRequest={pullRequest}
-                    />
-                  ))}
+                  {activeTab === 'reviews'
+                    ? reviewPullRequestGroups.map((group, groupIndex) => (
+                        <section
+                          className="review-group"
+                          aria-labelledby={`review-author-${groupIndex}`}
+                          key={group.authorLogin ?? 'unknown-author'}
+                        >
+                          <h3 className="review-author-label" id={`review-author-${groupIndex}`}>
+                            {group.authorLogin ?? 'Unknown author'}
+                          </h3>
+                          <div className="review-pr-list">
+                            {group.pullRequests.map((pullRequest) => (
+                              <PullRequestCard
+                                key={pullRequest.id}
+                                highlighted={highlightedPullRequestId === pullRequest.id}
+                                onPullRequestChanged={refreshPullRequests}
+                                pullRequest={pullRequest}
+                              />
+                            ))}
+                          </div>
+                        </section>
+                      ))
+                    : activePullRequests.map((pullRequest) => (
+                        <PullRequestCard
+                          draftBorder={pullRequest.isDraft}
+                          key={pullRequest.id}
+                          highlighted={highlightedPullRequestId === pullRequest.id}
+                          onPullRequestChanged={refreshPullRequests}
+                          pullRequest={pullRequest}
+                        />
+                      ))}
                 </div>
               ) : (
                 <div className="empty-list">
