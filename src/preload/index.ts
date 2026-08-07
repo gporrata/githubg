@@ -16,8 +16,6 @@ contextBridge.exposeInMainWorld('githubg', {
   listJiraTickets: (): Promise<JiraTicketSummary[]> => ipcRenderer.invoke('jira:tickets:list'),
   listOpenPullRequests: (): Promise<PullRequestSummary[]> =>
     ipcRenderer.invoke('pull-requests:list-open'),
-  listReviewPullRequests: (): Promise<PullRequestSummary[]> =>
-    ipcRenderer.invoke('pull-requests:list-reviews'),
   listKnownUsers: (): Promise<TeamMember[]> => ipcRenderer.invoke('known-users:list'),
   listTeamMembers: (): Promise<TeamMember[]> => ipcRenderer.invoke('team-members:list'),
   addTeamMember: (member: TeamMember): Promise<TeamMember[]> =>

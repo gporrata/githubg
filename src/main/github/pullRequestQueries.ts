@@ -9,11 +9,6 @@ export type GithubPullRequestSearchResponse = {
   };
 };
 
-export type GithubPullRequestSearchBatchResponse = Record<
-  string,
-  GithubPullRequestSearchResponse['search']
->;
-
 export type GithubPullRequestNodesResponse = {
   nodes: Array<GithubPullRequestNode | null>;
 };
@@ -247,38 +242,6 @@ export const PULL_REQUEST_SEARCH_QUERY = `
   }
   ${PULL_REQUEST_FIELDS}
 `;
-
-export const createPullRequestSearchBatchQuery = (aliases: string[]): string => {
-  const variableDefinitions = aliases.flatMap((alias) => [
-    `$${alias}Query: String!`,
-    `$${alias}Cursor: String`,
-  ]);
-  const searches = aliases
-    .map(
-      (alias) => `
-      ${alias}: search(query: $${alias}Query, type: ISSUE, first: 10, after: $${alias}Cursor) {
-        issueCount
-        pageInfo {
-          hasNextPage
-          endCursor
-        }
-        nodes {
-          __typename
-          ... on PullRequest {
-            ...PullRequestFields
-          }
-        }
-      }`,
-    )
-    .join('\n');
-
-  return `
-    query PullRequestSearchBatch(${variableDefinitions.join(', ')}) {
-      ${searches}
-    }
-    ${PULL_REQUEST_FIELDS}
-  `;
-};
 
 export const PULL_REQUEST_NODES_QUERY = `
   query PullRequestNodes($ids: [ID!]!) {

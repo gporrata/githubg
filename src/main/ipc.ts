@@ -7,7 +7,6 @@ import { setOpenPullRequestBadge } from './badge';
 import { fetchKnownUsers } from './github/knownUsers';
 import { mergePullRequest } from './github/mergePullRequest';
 import {
-  fetchOpenPullRequestsForTeamMembers,
   fetchOpenPullRequestsForViewer,
   requestPullRequestReview,
   rerunPullRequestWorkflowRuns,
@@ -96,7 +95,6 @@ export const registerIpcHandlers = (): void => {
     setOpenPullRequestBadge(pullRequests);
     return pullRequests;
   });
-  ipcMain.handle('pull-requests:list-reviews', () => fetchOpenPullRequestsForTeamMembers());
 
   ipcMain.handle('merge-method:get', (_event, pullRequestId: string): MergeMethod => {
     return getAppStore().get(`mergeMethods.${pullRequestId}`, 'SQUASH');

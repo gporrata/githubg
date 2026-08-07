@@ -14,7 +14,6 @@ declare global {
       disconnectJira: () => Promise<JiraAuthState>;
       listJiraTickets: () => Promise<JiraTicketSummary[]>;
       listOpenPullRequests: () => Promise<PullRequestSummary[]>;
-      listReviewPullRequests: () => Promise<PullRequestSummary[]>;
       listKnownUsers: () => Promise<TeamMember[]>;
       listTeamMembers: () => Promise<TeamMember[]>;
       addTeamMember: (member: TeamMember) => Promise<TeamMember[]>;

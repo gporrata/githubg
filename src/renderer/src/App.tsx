@@ -60,7 +60,6 @@ const pullRequestMatchesTicket = (pullRequest: PullRequestSummary, ticketKey: st
 export const App = (): JSX.Element => {
   const [activeTab, setActiveTab] = useState<TabId>('open-prs');
   const [openPullRequests, setOpenPullRequests] = useState<PullRequestSummary[]>([]);
-  const [reviewPullRequests, setReviewPullRequests] = useState<PullRequestSummary[]>([]);
   const [jiraTickets, setJiraTickets] = useState<JiraTicketSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -101,7 +100,7 @@ export const App = (): JSX.Element => {
   );
   const isJiraConnected =
     Boolean(jiraAuthState?.isAuthenticated) && verifiedJiraCredentialsKey === jiraCredentialsKey;
-  const linkedPullRequests = [...openPullRequests, ...reviewPullRequests].filter(
+  const linkedPullRequests = openPullRequests.filter(
     (pullRequest, index, pullRequests) =>
       pullRequest.state === 'OPEN' &&
       pullRequest.ticketNumber !== null &&
@@ -135,13 +134,9 @@ export const App = (): JSX.Element => {
     setLoadError(null);
 
     try {
-      const [openPrs, reviewPrs] = await Promise.all([
-        window.githubg.listOpenPullRequests(),
-        window.githubg.listReviewPullRequests(),
-      ]);
+      const openPrs = await window.githubg.listOpenPullRequests();
 
       setOpenPullRequests(openPrs);
-      setReviewPullRequests(reviewPrs);
       hasLoadedPullRequests.current = true;
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Unable to load pull requests.');
