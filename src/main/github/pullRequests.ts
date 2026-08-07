@@ -6,6 +6,7 @@ import type {
 } from '../../shared/pullRequest';
 import { githubGraphql } from './graphqlClient';
 import {
+  createPullRequestSearchBatchQuery,
   PULL_REQUEST_SEARCH_QUERY,
   PULL_REQUEST_NODES_QUERY,
   REQUEST_REVIEWS_MUTATION,
@@ -13,6 +14,7 @@ import {
   VIEWER_QUERY,
   type GithubPullRequestNode,
   type GithubPullRequestNodesResponse,
+  type GithubPullRequestSearchBatchResponse,
   type GithubPullRequestSearchResponse,
   type GithubViewerResponse,
   type RequestReviewsResponse,
@@ -32,6 +34,9 @@ const failedCheckRunConclusions = new Set([
   'TIMED_OUT',
 ]);
 const failedStatusStates = new Set(['ERROR', 'FAILURE']);
+// The pull-request fragment is intentionally detailed; keep aliased searches small enough
+// to avoid GraphQL gateway timeouts while staying well below the node limit.
+const maxPullRequestSearchesPerGraphqlRequest = 2;
 
 const startOfToday = (): Date => {
   const today = new Date();
@@ -295,6 +300,73 @@ const fetchOpenPullRequestsBySearchQuery = async (query: string): Promise<PullRe
   return pullRequests;
 };
 
+type PullRequestSearchRequest = {
+  key: string;
+  query: string;
+};
+
+const fetchPullRequestsBySearchQueries = async (
+  requests: PullRequestSearchRequest[],
+): Promise<Map<string, PullRequestSummary[]>> => {
+  const pullRequestsByKey = new Map(
+    requests.map(({ key }) => [key, [] as PullRequestSummary[]]),
+  );
+  let pendingRequests = requests.map((request, index) => ({
+    ...request,
+    alias: `search${index}`,
+    cursor: null as string | null,
+  }));
+
+  while (pendingRequests.length > 0) {
+    const nextPendingRequests: typeof pendingRequests = [];
+
+    for (
+      let batchStart = 0;
+      batchStart < pendingRequests.length;
+      batchStart += maxPullRequestSearchesPerGraphqlRequest
+    ) {
+      const batch = pendingRequests.slice(
+        batchStart,
+        batchStart + maxPullRequestSearchesPerGraphqlRequest,
+      );
+      const response = await githubGraphql<GithubPullRequestSearchBatchResponse>(
+        createPullRequestSearchBatchQuery(batch.map(({ alias }) => alias)),
+        Object.fromEntries(
+          batch.flatMap(({ alias, cursor, query }) => [
+            [`${alias}Query`, query],
+            [`${alias}Cursor`, cursor],
+          ]),
+        ),
+      );
+
+      for (const pendingRequest of batch) {
+        const searchResponse = response[pendingRequest.alias];
+        const pullRequests = pullRequestsByKey.get(pendingRequest.key);
+
+        if (pullRequests) {
+          for (const node of searchResponse.nodes) {
+            if (node?.__typename === 'PullRequest') {
+              pullRequests.push(mapPullRequest(node));
+            }
+          }
+        }
+
+        const nextCursor = searchResponse.pageInfo.hasNextPage
+          ? searchResponse.pageInfo.endCursor
+          : null;
+
+        if (nextCursor) {
+          nextPendingRequests.push({ ...pendingRequest, cursor: nextCursor });
+        }
+      }
+    }
+
+    pendingRequests = nextPendingRequests;
+  }
+
+  return pullRequestsByKey;
+};
+
 const fetchMergedTodayPullRequestsForAuthor = async (authorLogin: string): Promise<PullRequestSummary[]> => {
   const queryStartDate = githubDate(startOfToday());
   const query = `is:pr is:merged archived:false author:${authorLogin} merged:>=${queryStartDate}`;
@@ -397,13 +469,23 @@ export const fetchOpenPullRequestsForAuthors = async (
     return [];
   }
 
-  const authorFilter = uniqueAuthorLogins.map((login) => `author:${login}`).join(' OR ');
-  const [openPullRequests, mergedTodayPullRequests] = await Promise.all([
-    fetchOpenPullRequestsBySearchQuery(`is:pr is:open archived:false (${authorFilter})`),
-    fetchOpenPullRequestsBySearchQuery(
-      `is:pr is:merged archived:false merged:>=${githubDate(startOfToday())} (${authorFilter})`,
-    ),
+  const searchRequests = uniqueAuthorLogins.flatMap((login, index) => [
+    {
+      key: `open-${index}`,
+      query: `is:pr is:open archived:false author:${login}`,
+    },
+    {
+      key: `merged-${index}`,
+      query: `is:pr is:merged archived:false author:${login} merged:>=${githubDate(startOfToday())}`,
+    },
   ]);
+  const pullRequestsByKey = await fetchPullRequestsBySearchQueries(searchRequests);
+  const openPullRequests = uniqueAuthorLogins.flatMap(
+    (_, index) => pullRequestsByKey.get(`open-${index}`) ?? [],
+  );
+  const mergedTodayPullRequests = uniqueAuthorLogins
+    .flatMap((_, index) => pullRequestsByKey.get(`merged-${index}`) ?? [])
+    .filter((pullRequest) => isToday(pullRequest.mergedAt));
 
   return dedupePullRequests([...openPullRequests, ...mergedTodayPullRequests]).sort(
     comparePullRequests,

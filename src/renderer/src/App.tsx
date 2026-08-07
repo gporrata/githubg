@@ -1,4 +1,4 @@
-import { Plus, RefreshCw, Settings, X } from 'lucide-react';
+import { RefreshCw, Settings, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   JiraAuthState,
@@ -12,17 +12,11 @@ import { themeOptions } from '../../shared/settings';
 import { JiraTicketCard } from './components/JiraTicketCard';
 import { PullRequestCard } from './components/PullRequestCard';
 
-type TabId = 'open-prs' | 'reviews' | 'jira';
-
-type ReviewPullRequestGroup = {
-  authorLogin: string | null;
-  pullRequests: PullRequestSummary[];
-};
+type TabId = 'open-prs' | 'jira';
 
 const tabs: Array<{ id: TabId; label: string }> = [
   { id: 'open-prs', label: 'Open PRs' },
   { id: 'jira', label: 'Jira' },
-  { id: 'reviews', label: 'Reviews' },
 ];
 
 const atlassianApiTokenUrl = 'https://id.atlassian.com/manage-profile/security/api-tokens';
@@ -63,40 +57,6 @@ const pullRequestMatchesTicket = (pullRequest: PullRequestSummary, ticketKey: st
   );
 };
 
-const groupReviewPullRequests = (pullRequests: PullRequestSummary[]): ReviewPullRequestGroup[] => {
-  const groups = new Map<string | null, PullRequestSummary[]>();
-
-  for (const pullRequest of pullRequests) {
-    const group = groups.get(pullRequest.authorLogin);
-
-    if (group) {
-      group.push(pullRequest);
-    } else {
-      groups.set(pullRequest.authorLogin, [pullRequest]);
-    }
-  }
-
-  return [...groups.entries()]
-    .map(([authorLogin, groupedPullRequests]) => ({
-      authorLogin,
-      pullRequests: groupedPullRequests,
-    }))
-    .sort((left, right) => {
-      if (left.authorLogin === null && right.authorLogin !== null) {
-        return 1;
-      }
-
-      if (left.authorLogin !== null && right.authorLogin === null) {
-        return -1;
-      }
-
-      return (left.authorLogin ?? '').localeCompare(right.authorLogin ?? '', undefined, {
-        numeric: true,
-        sensitivity: 'base',
-      });
-    });
-};
-
 export const App = (): JSX.Element => {
   const [activeTab, setActiveTab] = useState<TabId>('open-prs');
   const [openPullRequests, setOpenPullRequests] = useState<PullRequestSummary[]>([]);
@@ -128,8 +88,7 @@ export const App = (): JSX.Element => {
   const hasLoadedJiraCredentials = useRef(false);
   const refreshInFlight = useRef(false);
   const jiraRefreshInFlight = useRef(false);
-  const activePullRequests = activeTab === 'open-prs' ? openPullRequests : reviewPullRequests;
-  const reviewPullRequestGroups = groupReviewPullRequests(reviewPullRequests);
+  const activePullRequests = openPullRequests;
   const jiraCredentialsKey = [
     jiraCredentials.siteUrl.trim().replace(/\/+$/, ''),
     jiraCredentials.email.trim(),
@@ -450,13 +409,7 @@ export const App = (): JSX.Element => {
       <main className="content-region">
         <section
           className="panel"
-          aria-labelledby={
-            activeTab === 'open-prs'
-              ? 'open-prs-heading'
-              : activeTab === 'reviews'
-                ? 'reviews-heading'
-                : 'jira-heading'
-          }
+          aria-labelledby={activeTab === 'open-prs' ? 'open-prs-heading' : 'jira-heading'}
         >
           {activeTab === 'jira' ? (
             <>
@@ -581,9 +534,7 @@ export const App = (): JSX.Element => {
           ) : (
             <>
               <div className="panel-header">
-                <h2 id={activeTab === 'open-prs' ? 'open-prs-heading' : 'reviews-heading'}>
-                  {activeTab === 'open-prs' ? 'Open PRs' : 'Reviews'}
-                </h2>
+                <h2 id="open-prs-heading">Open PRs</h2>
                 <span className="count-pill">{activePullRequests.length}</span>
               </div>
               {loadError ? (
@@ -592,42 +543,18 @@ export const App = (): JSX.Element => {
                 <div className="empty-list">Loading pull requests.</div>
               ) : activePullRequests.length > 0 ? (
                 <div className="pr-list">
-                  {activeTab === 'reviews'
-                    ? reviewPullRequestGroups.map((group, groupIndex) => (
-                        <section
-                          className="review-group"
-                          aria-labelledby={`review-author-${groupIndex}`}
-                          key={group.authorLogin ?? 'unknown-author'}
-                        >
-                          <h3 className="review-author-label" id={`review-author-${groupIndex}`}>
-                            {group.authorLogin ?? 'Unknown author'}
-                          </h3>
-                          <div className="review-pr-list">
-                            {group.pullRequests.map((pullRequest) => (
-                              <PullRequestCard
-                                key={pullRequest.id}
-                                highlighted={highlightedPullRequestId === pullRequest.id}
-                                onPullRequestChanged={refreshPullRequests}
-                                pullRequest={pullRequest}
-                              />
-                            ))}
-                          </div>
-                        </section>
-                      ))
-                    : activePullRequests.map((pullRequest) => (
-                        <PullRequestCard
-                          draftBorder={pullRequest.isDraft}
-                          key={pullRequest.id}
-                          highlighted={highlightedPullRequestId === pullRequest.id}
-                          onPullRequestChanged={refreshPullRequests}
-                          pullRequest={pullRequest}
-                        />
-                      ))}
+                  {activePullRequests.map((pullRequest) => (
+                    <PullRequestCard
+                      draftBorder={pullRequest.isDraft}
+                      key={pullRequest.id}
+                      highlighted={highlightedPullRequestId === pullRequest.id}
+                      onPullRequestChanged={refreshPullRequests}
+                      pullRequest={pullRequest}
+                    />
+                  ))}
                 </div>
               ) : (
-                <div className="empty-list">
-                  {activeTab === 'open-prs' ? 'No open PRs loaded.' : 'No team PRs loaded.'}
-                </div>
+                <div className="empty-list">No open PRs loaded.</div>
               )}
             </>
           )}
@@ -636,15 +563,6 @@ export const App = (): JSX.Element => {
 
       <footer className="footer-bar">
         <div className="footer-actions">
-          <button
-            type="button"
-            className="icon-button"
-            title="Team members"
-            aria-label="Team members"
-            onClick={() => setIsTeamModalOpen(true)}
-          >
-            <Plus size={18} strokeWidth={2.2} />
-          </button>
           <button
             type="button"
             className="icon-button"
