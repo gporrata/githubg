@@ -5,7 +5,11 @@ use crate::github::http;
 use crate::jira_rules::{build_jira_tickets, requested_jira_fields};
 use crate::model::{credential_key, jira_status_jql, normalize_site_url, JiraConnection};
 
-pub fn prepare_jira_credentials(site_url: &str, email: &str, api_token: &str) -> Result<(String, String, String), String> {
+pub fn prepare_jira_credentials(
+    site_url: &str,
+    email: &str,
+    api_token: &str,
+) -> Result<(String, String, String), String> {
     let site_url = normalize_site_url(site_url);
     let email = email.trim().to_string();
     let api_token = api_token.trim().to_string();
@@ -29,7 +33,11 @@ pub fn jira_form_key(site_url: &str, email: &str, api_token: &str) -> String {
     credential_key(site_url, email, api_token)
 }
 
-pub async fn verify_jira_credentials(site_url: &str, email: &str, api_token: &str) -> Result<JiraConnection, String> {
+pub async fn verify_jira_credentials(
+    site_url: &str,
+    email: &str,
+    api_token: &str,
+) -> Result<JiraConnection, String> {
     let (site_url, email, api_token) = prepare_jira_credentials(site_url, email, api_token)?;
     let tenant = fetch_json(
         &format!("{site_url}/_edge/tenant_info"),
@@ -39,9 +47,12 @@ pub async fn verify_jira_credentials(site_url: &str, email: &str, api_token: &st
         "Unable to identify Jira site",
     )
     .await?;
-    let cloud_id = tenant["cloudId"].as_str().filter(|cloud_id| !cloud_id.is_empty()).ok_or_else(|| {
-        format!("Unable to identify Jira site: no cloudId returned for {site_url}.")
-    })?;
+    let cloud_id = tenant["cloudId"]
+        .as_str()
+        .filter(|cloud_id| !cloud_id.is_empty())
+        .ok_or_else(|| {
+            format!("Unable to identify Jira site: no cloudId returned for {site_url}.")
+        })?;
     let connection = JiraConnection {
         site_url,
         email,
@@ -62,7 +73,9 @@ pub async fn verify_jira_credentials(site_url: &str, email: &str, api_token: &st
     Ok(connection)
 }
 
-pub async fn load_jira_tickets(connection: &JiraConnection) -> Result<Vec<crate::model::JiraTicket>, String> {
+pub async fn load_jira_tickets(
+    connection: &JiraConnection,
+) -> Result<Vec<crate::model::JiraTicket>, String> {
     let auth = basic_header(&connection.email, &connection.api_token);
     let base = format!(
         "https://api.atlassian.com/ex/jira/{}",
@@ -93,7 +106,11 @@ pub async fn load_jira_tickets(connection: &JiraConnection) -> Result<Vec<crate:
         "Unable to load Jira data",
     )
     .await?;
-    Ok(build_jira_tickets(&connection.site_url, &fields, &search["issues"]))
+    Ok(build_jira_tickets(
+        &connection.site_url,
+        &fields,
+        &search["issues"],
+    ))
 }
 
 fn basic_header(email: &str, api_token: &str) -> String {
@@ -108,16 +125,26 @@ async fn fetch_json(
     body: Option<Value>,
     error_prefix: &str,
 ) -> Result<Value, String> {
-    let mut request = http().request(method, url).header("accept", "application/json");
+    let mut request = http()
+        .request(method, url)
+        .header("accept", "application/json");
     if let Some(authorization) = authorization {
         request = request.header("authorization", authorization);
     }
     if let Some(body) = body {
-        request = request.header("content-type", "application/json").json(&body);
+        request = request
+            .header("content-type", "application/json")
+            .json(&body);
     }
-    let response = request.send().await.map_err(|error| format!("{error_prefix}: {error}"))?;
+    let response = request
+        .send()
+        .await
+        .map_err(|error| format!("{error_prefix}: {error}"))?;
     let status = response.status();
-    let text = response.text().await.map_err(|error| format!("{error_prefix}: {error}"))?;
+    let text = response
+        .text()
+        .await
+        .map_err(|error| format!("{error_prefix}: {error}"))?;
     if !status.is_success() {
         return Err(format!(
             "{error_prefix}: {} {} {text}",
@@ -137,7 +164,9 @@ fn encode_path_segment(value: &str) -> String {
     let mut encoded = String::new();
     for byte in value.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => encoded.push(byte as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(byte as char)
+            }
             _ => encoded.push_str(&format!("%{byte:02X}")),
         }
     }
@@ -150,7 +179,10 @@ mod tests {
 
     #[test]
     fn credential_checks_follow_the_empty_url_email_token_order() {
-        assert_eq!(prepare_jira_credentials(" ", "a@b.co", "token").unwrap_err(), "Enter a Jira URL.");
+        assert_eq!(
+            prepare_jira_credentials(" ", "a@b.co", "token").unwrap_err(),
+            "Enter a Jira URL."
+        );
         assert_eq!(
             prepare_jira_credentials("https://acme.atlassian.net", " ", "token").unwrap_err(),
             "Enter your Atlassian email."
@@ -159,12 +191,16 @@ mod tests {
             prepare_jira_credentials("https://acme.atlassian.net", "a@b.co", " ").unwrap_err(),
             "Enter a Jira API token."
         );
-        assert_eq!(prepare_jira_credentials("not a url", "a@b.co", "token").unwrap_err(), "Enter a valid Jira URL.");
+        assert_eq!(
+            prepare_jira_credentials("not a url", "a@b.co", "token").unwrap_err(),
+            "Enter a valid Jira URL."
+        );
         assert_eq!(
             prepare_jira_credentials("http://acme.atlassian.net", "a@b.co", "token").unwrap_err(),
             "Enter a secure Jira URL that starts with https://."
         );
-        let (site_url, email, token) = prepare_jira_credentials("https://acme.atlassian.net/", " a@b.co ", " token ").unwrap();
+        let (site_url, email, token) =
+            prepare_jira_credentials("https://acme.atlassian.net/", " a@b.co ", " token ").unwrap();
         assert_eq!(site_url, "https://acme.atlassian.net");
         assert_eq!(email, "a@b.co");
         assert_eq!(token, "token");

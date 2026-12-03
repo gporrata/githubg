@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use chrono::Utc;
 
 use crate::model::{
-    credential_key, jira_connection_subtitle, IconColor, JiraConnection, JiraTicket, PullRequestSummary,
-    ThemeId,
+    credential_key, jira_connection_subtitle, IconColor, JiraConnection, JiraTicket,
+    PullRequestSummary, ThemeId,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,7 +91,9 @@ impl Session {
     }
 
     pub fn credentials_complete(&self) -> bool {
-        !self.site_url.trim().is_empty() && !self.email.trim().is_empty() && !self.api_token.trim().is_empty()
+        !self.site_url.trim().is_empty()
+            && !self.email.trim().is_empty()
+            && !self.api_token.trim().is_empty()
     }
 
     pub fn jira_verified(&self) -> bool {

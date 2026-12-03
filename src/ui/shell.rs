@@ -192,7 +192,11 @@ fn pull_request_body(session: Signal<Session>, view: &Session) -> Element {
     }
 }
 
-fn jira_body(session: Signal<Session>, view: &Session, tickets: &[crate::model::JiraTicket]) -> Element {
+fn jira_body(
+    session: Signal<Session>,
+    view: &Session,
+    tickets: &[crate::model::JiraTicket],
+) -> Element {
     let mut children = Vec::new();
     if !view.jira_verified() {
         children.push(rsx! { {jira_form(session, view)} });
@@ -207,7 +211,11 @@ fn jira_body(session: Signal<Session>, view: &Session, tickets: &[crate::model::
             }
         });
     } else if !view.jira_verified() {
-        let heading = if view.jira_verifying { "Verifying Jira access." } else { "Jira is not connected." };
+        let heading = if view.jira_verifying {
+            "Verifying Jira access."
+        } else {
+            "Jira is not connected."
+        };
         let detail = if view.jira_form_error.is_some() {
             "Fix the token or account details above."
         } else {
@@ -226,7 +234,8 @@ fn jira_body(session: Signal<Session>, view: &Session, tickets: &[crate::model::
     } else if view.jira_initial_loading {
         children.push(rsx! { div { class: "empty-list", "Loading Jira tickets." } });
     } else if tickets.is_empty() {
-        children.push(rsx! { div { class: "empty-list", "No current-sprint Jira tickets loaded." } });
+        children
+            .push(rsx! { div { class: "empty-list", "No current-sprint Jira tickets loaded." } });
     } else {
         children.push(rsx! {
             div { class: "card-list",

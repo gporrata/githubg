@@ -4,7 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use chrono::{DateTime, NaiveDate};
 use serde_json::Value;
 
-use crate::model::{JiraPullRequestLink, JiraTicket, PullRequestState, PullRequestSummary, SprintSummary};
+use crate::model::{
+    JiraPullRequestLink, JiraTicket, PullRequestState, PullRequestSummary, SprintSummary,
+};
 use crate::pull_request_rules::pull_request_link_matches;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,7 +56,14 @@ pub fn build_jira_tickets(site_url: &str, fields: &Value, issues: &Value) -> Vec
         .map(Vec::as_slice)
         .unwrap_or(&[])
         .iter()
-        .map(|issue| map_issue(issue, site_url, sprint_field_id.as_deref(), &point_field_ids))
+        .map(|issue| {
+            map_issue(
+                issue,
+                site_url,
+                sprint_field_id.as_deref(),
+                &point_field_ids,
+            )
+        })
         .collect();
     let current_sprint_name = select_current_sprint_name(&mapped_issues);
     mapped_issues
@@ -141,7 +150,10 @@ fn map_issue(
         .map(extract_sprint_summaries)
         .unwrap_or_default();
     let summary = fields["summary"].as_str().unwrap_or(&key).to_string();
-    let status = fields["status"]["name"].as_str().unwrap_or("Unknown").to_string();
+    let status = fields["status"]["name"]
+        .as_str()
+        .unwrap_or("Unknown")
+        .to_string();
     MappedIssue {
         id: issue["id"].as_str().unwrap_or(&key).to_string(),
         key: key.clone(),
@@ -229,14 +241,20 @@ pub fn extract_document_text(value: &Value) -> String {
 fn extract_points(value: &Value) -> Option<f64> {
     match value {
         Value::Number(number) => number.as_f64().filter(|points| points.is_finite()),
-        Value::String(text) if !text.trim().is_empty() => text.trim().parse::<f64>().ok().filter(|points| points.is_finite()),
+        Value::String(text) if !text.trim().is_empty() => text
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .filter(|points| points.is_finite()),
         Value::Object(object) => object.get("value").and_then(extract_points),
         _ => None,
     }
 }
 
 fn extract_points_from_fields(fields: &Value, field_ids: &[String]) -> Option<f64> {
-    field_ids.iter().find_map(|field_id| fields.get(field_id).and_then(extract_points))
+    field_ids
+        .iter()
+        .find_map(|field_id| fields.get(field_id).and_then(extract_points))
 }
 
 fn extract_sprint_summaries(value: &Value) -> Vec<SprintSummary> {
@@ -253,9 +271,18 @@ fn extract_sprint_summaries(value: &Value) -> Vec<SprintSummary> {
             vec![SprintSummary {
                 id: json_i64(value.get("id")),
                 name: name.to_string(),
-                state: value.get("state").and_then(Value::as_str).map(str::to_string),
-                start_date: value.get("startDate").and_then(Value::as_str).map(str::to_string),
-                end_date: value.get("endDate").and_then(Value::as_str).map(str::to_string),
+                state: value
+                    .get("state")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                start_date: value
+                    .get("startDate")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+                end_date: value
+                    .get("endDate")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
             }]
         }
         _ => Vec::new(),
@@ -282,7 +309,10 @@ fn extract_legacy_value(value: &str, property: &str) -> Option<String> {
     let mut rest = value;
     while let Some(index) = rest.find(&needle) {
         let boundary_ok = index == 0
-            || matches!(rest.as_bytes().get(index - 1).copied(), Some(b',' | b'[' | b' '));
+            || matches!(
+                rest.as_bytes().get(index - 1).copied(),
+                Some(b',' | b'[' | b' ')
+            );
         if boundary_ok {
             let tail = &rest[index + needle.len()..];
             let end = tail.find([',', ']']).unwrap_or(tail.len());
@@ -297,14 +327,19 @@ fn extract_legacy_value(value: &str, property: &str) -> Option<String> {
 
 fn json_i64(value: Option<&Value>) -> Option<i64> {
     match value? {
-        Value::Number(number) => number.as_i64().or_else(|| number.as_f64().map(|number| number as i64)),
+        Value::Number(number) => number
+            .as_i64()
+            .or_else(|| number.as_f64().map(|number| number as i64)),
         Value::String(text) => text.parse::<i64>().ok(),
         _ => None,
     }
 }
 
 fn is_active_sprint(sprint: &SprintSummary) -> bool {
-    sprint.state.as_deref().is_some_and(|state| state.eq_ignore_ascii_case("active"))
+    sprint
+        .state
+        .as_deref()
+        .is_some_and(|state| state.eq_ignore_ascii_case("active"))
 }
 
 fn extract_sprint_name(sprints: &[SprintSummary]) -> Option<String> {
@@ -376,7 +411,11 @@ fn compare_sprint_recency(left: &SprintSummary, right: &SprintSummary) -> Orderi
 fn select_current_sprint_name(issues: &[MappedIssue]) -> Option<String> {
     let mut active_sprints_by_name = BTreeMap::<String, SprintSummary>::new();
     for issue in issues {
-        for sprint in issue.sprints.iter().filter(|sprint| is_active_sprint(sprint)) {
+        for sprint in issue
+            .sprints
+            .iter()
+            .filter(|sprint| is_active_sprint(sprint))
+        {
             match active_sprints_by_name.get(&sprint.name) {
                 Some(existing) if compare_sprint_recency(existing, sprint) != Ordering::Less => {}
                 _ => {
@@ -392,7 +431,11 @@ fn select_current_sprint_name(issues: &[MappedIssue]) -> Option<String> {
 
 fn should_show_issue(issue: &MappedIssue, current_sprint_name: Option<&str>) -> bool {
     if let Some(current_sprint_name) = current_sprint_name {
-        if !issue.sprints.iter().any(|sprint| sprint.name == current_sprint_name) {
+        if !issue
+            .sprints
+            .iter()
+            .any(|sprint| sprint.name == current_sprint_name)
+        {
             return false;
         }
     }
@@ -400,9 +443,10 @@ fn should_show_issue(issue: &MappedIssue, current_sprint_name: Option<&str>) -> 
         return true;
     }
     match current_sprint_name {
-        Some(current_sprint_name) => issue.sprints.iter().any(|sprint| {
-            sprint.name == current_sprint_name && is_active_sprint(sprint)
-        }),
+        Some(current_sprint_name) => issue
+            .sprints
+            .iter()
+            .any(|sprint| sprint.name == current_sprint_name && is_active_sprint(sprint)),
         None => issue.sprints.iter().any(is_active_sprint),
     }
 }

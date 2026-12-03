@@ -10,7 +10,8 @@ pub fn header_icon_source() -> &'static str {
     static SOURCE: OnceLock<String> = OnceLock::new();
     SOURCE
         .get_or_init(|| {
-            let encoded = base64::engine::general_purpose::STANDARD.encode(include_bytes!("../assets/icon-white.png"));
+            let encoded = base64::engine::general_purpose::STANDARD
+                .encode(include_bytes!("../assets/icon-white.png"));
             format!("data:image/png;base64,{encoded}")
         })
         .as_str()
@@ -33,7 +34,10 @@ pub async fn copy_text_to_clipboard(text: &str) -> bool {
     let script = format!(
         "(async function() {{ var value = {encoded}; try {{ if (navigator.clipboard && navigator.clipboard.writeText) {{ await navigator.clipboard.writeText(value); return true; }} }} catch (error) {{}} var area = document.createElement('textarea'); area.value = value; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.left = '-9999px'; document.body.appendChild(area); area.focus(); area.select(); var copied = document.execCommand('copy'); area.remove(); return copied; }})()"
     );
-    dioxus::document::eval(&script).join().await.unwrap_or(false)
+    dioxus::document::eval(&script)
+        .join()
+        .await
+        .unwrap_or(false)
 }
 
 pub fn present_window() {
@@ -100,7 +104,8 @@ mod macos {
     pub fn apply_dock_icon(bytes: &[u8], open_count: usize) {
         let pool = unsafe { objc_autoreleasePoolPush() };
         unsafe {
-            let png_object: *mut Object = msg_send![class!(NSData), dataWithBytes: bytes.as_ptr() length: bytes.len()];
+            let png_object: *mut Object =
+                msg_send![class!(NSData), dataWithBytes: bytes.as_ptr() length: bytes.len()];
             let image: *mut Object = msg_send![class!(NSImage), alloc];
             let image: *mut Object = msg_send![image, initWithData: png_object];
             let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
@@ -109,8 +114,10 @@ mod macos {
             if open_count == 0 {
                 let _: () = msg_send![tile, setBadgeLabel: std::ptr::null::<Object>()];
             } else {
-                let label = CString::new(open_count.to_string()).unwrap_or_else(|_| CString::new("").unwrap());
-                let text: *mut Object = msg_send![class!(NSString), stringWithUTF8String: label.as_ptr()];
+                let label = CString::new(open_count.to_string())
+                    .unwrap_or_else(|_| CString::new("").unwrap());
+                let text: *mut Object =
+                    msg_send![class!(NSString), stringWithUTF8String: label.as_ptr()];
                 let _: () = msg_send![tile, setBadgeLabel: text];
             }
         }
@@ -125,7 +132,8 @@ mod macos {
             let formatter: *mut Object = msg_send![formatter, init];
             let _: () = msg_send![formatter, setDateStyle: 2usize];
             let _: () = msg_send![formatter, setTimeStyle: 0usize];
-            let date: *mut Object = msg_send![class!(NSDate), dateWithTimeIntervalSince1970: parsed.timestamp() as f64];
+            let date: *mut Object =
+                msg_send![class!(NSDate), dateWithTimeIntervalSince1970: parsed.timestamp() as f64];
             let text: *mut Object = msg_send![formatter, stringFromDate: date];
             let pointer: *const c_char = msg_send![text, UTF8String];
             if pointer.is_null() {
@@ -145,6 +153,9 @@ mod tests {
 
     #[test]
     fn english_created_date_uses_a_short_month() {
-        assert_eq!(format_english_date("2026-12-02T15:04:05Z").contains("Dec"), true);
+        assert_eq!(
+            format_english_date("2026-12-02T15:04:05Z").contains("Dec"),
+            true
+        );
     }
 }

@@ -37,10 +37,12 @@ pub fn launch() {
             }
             true
         });
-    if let Ok(icon) = dioxus::desktop::icon_from_memory::<dioxus::desktop::tao::window::Icon>(include_bytes!(
-        "../../assets/icon-white.png"
-    )) {
+    if let Ok(icon) = dioxus::desktop::icon_from_memory::<dioxus::desktop::tao::window::Icon>(
+        include_bytes!("../../assets/icon-white.png"),
+    ) {
         config = config.with_icon(icon);
     }
-    dioxus::LaunchBuilder::new().with_cfg(config).launch(shell::render_app);
+    dioxus::LaunchBuilder::new()
+        .with_cfg(config)
+        .launch(shell::render_app);
 }

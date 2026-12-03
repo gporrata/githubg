@@ -103,10 +103,14 @@ pub async fn refresh_pull_requests(mut session: Signal<Session>) {
             let open_count = open_pull_request_count(&pull_requests);
             let mut view = session.write();
             view.locally_merged.retain(|pull_request_id| {
-                match pull_requests.iter().find(|pull_request| &pull_request.id == pull_request_id) {
+                match pull_requests
+                    .iter()
+                    .find(|pull_request| &pull_request.id == pull_request_id)
+                {
                     None => false,
                     Some(pull_request) => {
-                        !(pull_request.state == PullRequestState::Merged && !pull_request.has_active_actions)
+                        !(pull_request.state == PullRequestState::Merged
+                            && !pull_request.has_active_actions)
                     }
                 }
             });
@@ -169,7 +173,9 @@ pub fn schedule_jira_verification(mut session: Signal<Session>) {
     let generation = CREDENTIAL_GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
     spawn(async move {
         tokio::time::sleep(Duration::from_millis(700)).await;
-        if CREDENTIAL_GENERATION.load(Ordering::Relaxed) != generation || !session.read().credentials_ready {
+        if CREDENTIAL_GENERATION.load(Ordering::Relaxed) != generation
+            || !session.read().credentials_ready
+        {
             return;
         }
         let (site_url, email, api_token, verified_key) = {
@@ -222,7 +228,8 @@ pub fn schedule_jira_verification(mut session: Signal<Session>) {
                     return;
                 }
                 let mut view = session.write();
-                view.jira_form_error = Some(fallback_message(message, "Unable to verify Jira access."));
+                view.jira_form_error =
+                    Some(fallback_message(message, "Unable to verify Jira access."));
                 view.verified_key = None;
                 view.jira_tickets.clear();
                 view.jira_loaded = false;
@@ -282,7 +289,10 @@ pub fn set_theme(mut session: Signal<Session>, theme: crate::model::ThemeId) {
     session.write().theme = theme;
 }
 
-pub async fn merge_pull_request(pull_request_id: String, merge_method: MergeMethod) -> Result<(), String> {
+pub async fn merge_pull_request(
+    pull_request_id: String,
+    merge_method: MergeMethod,
+) -> Result<(), String> {
     let outcome = github::merge_pull_request(&pull_request_id, merge_method)
         .await
         .map_err(|message| fallback_message(message, "Merge failed."))?;
@@ -290,7 +300,10 @@ pub async fn merge_pull_request(pull_request_id: String, merge_method: MergeMeth
     Ok(())
 }
 
-pub async fn request_pull_request_reviews(pull_request_id: String, user_ids: Vec<String>) -> Result<(), String> {
+pub async fn request_pull_request_reviews(
+    pull_request_id: String,
+    user_ids: Vec<String>,
+) -> Result<(), String> {
     github::request_pull_request_reviews(&pull_request_id, &user_ids)
         .await
         .map_err(|message| fallback_message(message, "Review request failed."))

@@ -322,12 +322,13 @@ successful copy the mark becomes a check and the name becomes
 
 The disclosure is absent when the card has no review threads and no action
 buttons. It is absent when the card has no review threads and workflow jobs
-can be rerun, and when the card has no review threads and the merge control
-is shown. That card shows the action row, and it leaves out
+can be rerun, when the card has no review threads and the merge control is
+shown, and when the card has no review threads and the update control is
+shown. That card shows the action row, and it leaves out
 `No review threads.` It is absent when the card has one review thread,
-workflow jobs cannot be rerun, and the merge control is hidden. That card
-shows the thread, and it shows the action row when one of the actions below
-applies.
+workflow jobs cannot be rerun, the merge control is hidden, and the update
+control is hidden. That card shows the thread, and it shows the action row
+when one of the actions below applies.
 
 Under the header, four facts read Created, Comments, Review, and Merge.
 Created uses the user's locale with a short month, a numeric day, and a numeric
@@ -402,9 +403,21 @@ job.
 
 ### Update branch
 
-`Update Branch` is shown when the approved block reason is `out-of-date`. The
-busy label is `Updating`, with a spinning refresh icon. A failure uses the
-error message, or `Update branch failed.` Success reloads the list. The action
+`Update Branch` is shown when the pull request is open, its merge state is
+`BEHIND`, and GitHub reports `viewerCanUpdateBranch`. The button stays visible
+while the update runs. It shows an update icon, a clock with a circular arrow,
+beside the label `Update Branch`. The button fill is the text color, which
+contrasts with the card surface. The label and the icon use the surface color.
+The icon's own background is the button fill.
+
+The comment disclosure rules match the merge control. With no review threads,
+the card shows the action row and leaves out the disclosure and
+`No review threads.` With one review thread, the disclosure is present and the
+thread and button stay collapsed until it is opened. With more than one review
+thread, the disclosure is present.
+
+The busy label is `Updating`, and the icon spins. A failure uses the error
+message, or `Update branch failed.` Success reloads the list. The action
 updates the pull request branch from its base branch.
 
 ## Merged pull requests that stay visible

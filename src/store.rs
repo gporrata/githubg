@@ -53,7 +53,8 @@ pub struct LocalStore {
 
 impl LocalStore {
     pub fn open() -> Result<Self, String> {
-        let directory = config_directory().ok_or_else(|| "githubg could not find a config directory.".to_string())?;
+        let directory = config_directory()
+            .ok_or_else(|| "githubg could not find a config directory.".to_string())?;
         fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
         Self::open_at(directory.join("githubg.json"))
     }
@@ -108,17 +109,25 @@ impl LocalStore {
 
     pub fn set_merge_method(&self, pull_request_id: &str, merge_method: MergeMethod) {
         let mut state = self.state.lock().expect("store");
-        state.merge_methods.insert(pull_request_id.to_string(), merge_method);
+        state
+            .merge_methods
+            .insert(pull_request_id.to_string(), merge_method);
         let _ = write_state(&self.path, &state);
     }
 
     pub fn merged_records(&self) -> BTreeMap<String, MergedPullRequestRecord> {
-        self.state.lock().expect("store").merged_pull_requests.clone()
+        self.state
+            .lock()
+            .expect("store")
+            .merged_pull_requests
+            .clone()
     }
 
     pub fn record_merge(&self, pull_request_id: &str, record: MergedPullRequestRecord) {
         let mut state = self.state.lock().expect("store");
-        state.merged_pull_requests.insert(pull_request_id.to_string(), record);
+        state
+            .merged_pull_requests
+            .insert(pull_request_id.to_string(), record);
         let _ = write_state(&self.path, &state);
     }
 
@@ -132,7 +141,8 @@ impl LocalStore {
 }
 
 pub fn config_directory() -> Option<PathBuf> {
-    ProjectDirs::from("dev", "githubg", "githubg").map(|directories| directories.config_dir().to_path_buf())
+    ProjectDirs::from("dev", "githubg", "githubg")
+        .map(|directories| directories.config_dir().to_path_buf())
 }
 
 fn read_state(path: &Path) -> PersistedState {
@@ -155,7 +165,8 @@ mod tests {
 
     #[test]
     fn stored_poll_interval_below_the_minimum_reads_as_the_default() {
-        let path = std::env::temp_dir().join(format!("githubg-store-{}-poll.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("githubg-store-{}-poll.json", std::process::id()));
         fs::write(&path, r#"{"theme":"dark","pollIntervalMs":1000}"#).unwrap();
         let store = LocalStore::open_at(path.clone()).unwrap();
         assert_eq!(store.poll_interval_ms(), DEFAULT_POLL_INTERVAL_MS);
@@ -165,7 +176,8 @@ mod tests {
 
     #[test]
     fn merge_method_defaults_to_squash_and_round_trips() {
-        let path = std::env::temp_dir().join(format!("githubg-store-{}-merge.json", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("githubg-store-{}-merge.json", std::process::id()));
         let _ = fs::remove_file(&path);
         let store = LocalStore::open_at(path.clone()).unwrap();
         assert_eq!(store.merge_method("pr"), MergeMethod::Squash);

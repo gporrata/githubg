@@ -104,7 +104,10 @@ pub(crate) fn is_hex_color(color: &str) -> bool {
     let Some(digits) = color.strip_prefix('#') else {
         return false;
     };
-    digits.len() == 6 && digits.chars().all(|character| character.is_ascii_hexdigit())
+    digits.len() == 6
+        && digits
+            .chars()
+            .all(|character| character.is_ascii_hexdigit())
 }
 
 #[cfg(test)]

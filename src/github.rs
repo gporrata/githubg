@@ -9,9 +9,10 @@ use crate::model::{
     ThreadComment,
 };
 use crate::pull_request_rules::{
-    can_merge_from_github, deduplicate_pull_requests, failed_action_runs, github_has_conflicts,
-    merged_on_local_day, parse_ticket_key, past_merge_visibility_cap, requested_change_reviewers,
-    utc_date_of_local_midnight, workflows_are_complete, CheckContext, SubmittedReview,
+    can_merge_from_github, can_update_branch_from_github, deduplicate_pull_requests,
+    failed_action_runs, github_has_conflicts, merged_on_local_day, parse_ticket_key,
+    past_merge_visibility_cap, requested_change_reviewers, utc_date_of_local_midnight,
+    workflows_are_complete, CheckContext, SubmittedReview,
 };
 use crate::store::LocalStore;
 
@@ -31,6 +32,7 @@ fragment PullRequestFields on PullRequest {
   headRefName
   mergeable
   mergeStateStatus
+  viewerCanUpdateBranch
   reviewDecision
   repository { id name nameWithOwner owner { login } }
   author { login }
@@ -144,7 +146,9 @@ pub fn build_http_client() -> Result<reqwest::Client, String> {
         .timeout(Duration::from_secs(30))
         .user_agent("githubg")
         .build()
-        .map_err(|_| "githubg could not start because an unexpected startup error occurred.".to_string())
+        .map_err(|_| {
+            "githubg could not start because an unexpected startup error occurred.".to_string()
+        })
 }
 
 pub async fn load_viewer_pull_requests() -> Result<Vec<PullRequestSummary>, String> {
@@ -159,7 +163,10 @@ pub async fn load_viewer_pull_requests() -> Result<Vec<PullRequestSummary>, Stri
     Ok(deduplicate_pull_requests(pull_requests))
 }
 
-pub async fn merge_pull_request(pull_request_id: &str, merge_method: MergeMethod) -> Result<MergeOutcome, String> {
+pub async fn merge_pull_request(
+    pull_request_id: &str,
+    merge_method: MergeMethod,
+) -> Result<MergeOutcome, String> {
     let data = graphql(
         MERGE_MUTATION,
         json!({ "pullRequestId": pull_request_id, "mergeMethod": merge_method.value() }),
@@ -168,8 +175,12 @@ pub async fn merge_pull_request(pull_request_id: &str, merge_method: MergeMethod
     let pull_request = &data["mergePullRequest"]["pullRequest"];
     Ok(MergeOutcome {
         merged_at: pull_request["mergedAt"].as_str().map(str::to_string),
-        merge_commit_oid: pull_request["mergeCommit"]["oid"].as_str().map(str::to_string),
-        repository_name_with_owner: pull_request["repository"]["nameWithOwner"].as_str().map(str::to_string),
+        merge_commit_oid: pull_request["mergeCommit"]["oid"]
+            .as_str()
+            .map(str::to_string),
+        repository_name_with_owner: pull_request["repository"]["nameWithOwner"]
+            .as_str()
+            .map(str::to_string),
     })
 }
 
@@ -192,7 +203,10 @@ pub fn record_merge_outcome(pull_request_id: &str, outcome: &MergeOutcome) {
     );
 }
 
-pub async fn request_pull_request_reviews(pull_request_id: &str, user_ids: &[String]) -> Result<(), String> {
+pub async fn request_pull_request_reviews(
+    pull_request_id: &str,
+    user_ids: &[String],
+) -> Result<(), String> {
     if user_ids.is_empty() {
         return Ok(());
     }
@@ -205,18 +219,30 @@ pub async fn request_pull_request_reviews(pull_request_id: &str, user_ids: &[Str
 }
 
 pub async fn update_pull_request_branch(pull_request_id: &str) -> Result<(), String> {
-    graphql(UPDATE_BRANCH_MUTATION, json!({ "pullRequestId": pull_request_id })).await?;
+    graphql(
+        UPDATE_BRANCH_MUTATION,
+        json!({ "pullRequestId": pull_request_id }),
+    )
+    .await?;
     Ok(())
 }
 
-pub async fn rerun_workflow_runs(repository_name_with_owner: &str, run_ids: &[u64], failed_only: bool) -> Result<(), String> {
+pub async fn rerun_workflow_runs(
+    repository_name_with_owner: &str,
+    run_ids: &[u64],
+    failed_only: bool,
+) -> Result<(), String> {
     let Some((owner, repo)) = split_repository(repository_name_with_owner) else {
         return Ok(());
     };
     if run_ids.is_empty() {
         return Ok(());
     }
-    let endpoint = if failed_only { "rerun-failed-jobs" } else { "rerun" };
+    let endpoint = if failed_only {
+        "rerun-failed-jobs"
+    } else {
+        "rerun"
+    };
     let mut seen = Vec::new();
     for run_id in run_ids {
         if seen.contains(run_id) {
@@ -262,15 +288,26 @@ async fn search_pull_requests(query: &str) -> Result<Vec<PullRequestSummary>, St
     let mut cursor = None;
     let mut pull_requests = Vec::new();
     loop {
-        let data = graphql(&search_query, json!({ "searchQuery": query, "cursor": cursor })).await?;
-        let nodes = data["search"]["nodes"].as_array().cloned().unwrap_or_default();
+        let data = graphql(
+            &search_query,
+            json!({ "searchQuery": query, "cursor": cursor }),
+        )
+        .await?;
+        let nodes = data["search"]["nodes"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         for node in nodes {
             if let Some(pull_request) = map_pull_request(&node, false) {
                 pull_requests.push(pull_request);
             }
         }
-        let has_next = data["search"]["pageInfo"]["hasNextPage"].as_bool().unwrap_or(false);
-        cursor = data["search"]["pageInfo"]["endCursor"].as_str().map(str::to_string);
+        let has_next = data["search"]["pageInfo"]["hasNextPage"]
+            .as_bool()
+            .unwrap_or(false);
+        cursor = data["search"]["pageInfo"]["endCursor"]
+            .as_str()
+            .map(str::to_string);
         if !has_next || cursor.is_none() {
             break;
         }
@@ -284,10 +321,13 @@ async fn load_tracked_pull_requests() -> Result<Vec<PullRequestSummary>, String>
     let mut running_ids = Vec::new();
     let mut inactive_ids = Vec::new();
     for (pull_request_id, record) in records {
-        if record.workflow_completed_at.is_some() || past_merge_visibility_cap(&record.merged_at, now) {
+        if record.workflow_completed_at.is_some()
+            || past_merge_visibility_cap(&record.merged_at, now)
+        {
             continue;
         }
-        match workflow_activity(&record.repository_name_with_owner, &record.merge_commit_oid).await {
+        match workflow_activity(&record.repository_name_with_owner, &record.merge_commit_oid).await
+        {
             WorkflowActivity::Complete => {
                 store().mark_workflow_completed(&pull_request_id, Utc::now().to_rfc3339());
             }
@@ -300,7 +340,10 @@ async fn load_tracked_pull_requests() -> Result<Vec<PullRequestSummary>, String>
     Ok(pull_requests)
 }
 
-async fn load_pull_requests_by_ids(ids: &[String], has_active_actions: bool) -> Result<Vec<PullRequestSummary>, String> {
+async fn load_pull_requests_by_ids(
+    ids: &[String],
+    has_active_actions: bool,
+) -> Result<Vec<PullRequestSummary>, String> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
@@ -376,7 +419,8 @@ async fn graphql(query: &str, variables: Value) -> Result<Value, String> {
     if !status.is_success() {
         return Err(http_failure(status, &body));
     }
-    let payload: Value = serde_json::from_str(&body).map_err(|error| format!("GitHub request failed: {error}"))?;
+    let payload: Value =
+        serde_json::from_str(&body).map_err(|error| format!("GitHub request failed: {error}"))?;
     if let Some(message) = payload["errors"]
         .as_array()
         .and_then(|errors| errors.first())
@@ -390,7 +434,11 @@ async fn graphql(query: &str, variables: Value) -> Result<Value, String> {
         .ok_or_else(|| "Unable to load pull requests.".to_string())
 }
 
-async fn github_rest_empty(method: reqwest::Method, path: &str, api_version: &str) -> Result<(), String> {
+async fn github_rest_empty(
+    method: reqwest::Method,
+    path: &str,
+    api_version: &str,
+) -> Result<(), String> {
     let response = services()
         .http
         .request(method, format!("https://api.github.com{path}"))
@@ -429,14 +477,17 @@ fn map_pull_request(node: &Value, has_active_actions: bool) -> Option<PullReques
     let state = PullRequestState::parse(node["state"].as_str().unwrap_or(""));
     let mergeable = node["mergeable"].as_str().unwrap_or("UNKNOWN");
     let merge_state = node["mergeStateStatus"].as_str().unwrap_or("UNKNOWN");
-    let review_decision = node["reviewDecision"].as_str().and_then(crate::model::ReviewDecision::parse);
+    let review_decision = node["reviewDecision"]
+        .as_str()
+        .and_then(crate::model::ReviewDecision::parse);
     let checks = check_contexts(node);
     let reviews = submitted_reviews(node);
-    let requested_change_reviewers = if review_decision == Some(crate::model::ReviewDecision::ChangesRequested) {
-        requested_change_reviewers(&reviews)
-    } else {
-        Vec::new()
-    };
+    let requested_change_reviewers =
+        if review_decision == Some(crate::model::ReviewDecision::ChangesRequested) {
+            requested_change_reviewers(&reviews)
+        } else {
+            Vec::new()
+        };
     let latest_commit = node["commits"]["nodes"]
         .as_array()
         .and_then(|nodes| nodes.iter().find(|node| !node.is_null()))
@@ -449,8 +500,14 @@ fn map_pull_request(node: &Value, has_active_actions: bool) -> Option<PullReques
     Some(PullRequestSummary {
         id,
         database_id: node["databaseId"].as_i64(),
-        repository_name: node["repository"]["name"].as_str().unwrap_or("").to_string(),
-        repository_name_with_owner: node["repository"]["nameWithOwner"].as_str().unwrap_or("").to_string(),
+        repository_name: node["repository"]["name"]
+            .as_str()
+            .unwrap_or("")
+            .to_string(),
+        repository_name_with_owner: node["repository"]["nameWithOwner"]
+            .as_str()
+            .unwrap_or("")
+            .to_string(),
         number: node["number"].as_i64().unwrap_or(0),
         title: node["title"].as_str().unwrap_or("").to_string(),
         url: node["url"].as_str().unwrap_or("").to_string(),
@@ -460,13 +517,20 @@ fn map_pull_request(node: &Value, has_active_actions: bool) -> Option<PullReques
         merged_at: node["mergedAt"].as_str().map(str::to_string),
         author_login: node["author"]["login"].as_str().map(str::to_string),
         branch_name: branch_name.clone(),
-        head_sha: latest_commit.and_then(|commit| commit["oid"].as_str()).map(str::to_string),
+        head_sha: latest_commit
+            .and_then(|commit| commit["oid"].as_str())
+            .map(str::to_string),
         ticket_number: parse_ticket_key(&branch_name),
         comment_count,
         review_decision,
         approved: review_decision == Some(crate::model::ReviewDecision::Approved),
         has_conflicts: github_has_conflicts(mergeable, merge_state),
         is_behind: merge_state == "BEHIND",
+        can_update_branch: can_update_branch_from_github(
+            state,
+            merge_state,
+            node["viewerCanUpdateBranch"].as_bool().unwrap_or(false),
+        ),
         can_be_merged: can_merge_from_github(state, mergeable, merge_state),
         merge_in_progress: false,
         has_active_actions,
@@ -566,7 +630,9 @@ fn encode_path_segment(value: &str) -> String {
     let mut encoded = String::new();
     for byte in value.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => encoded.push(byte as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(byte as char)
+            }
             _ => encoded.push_str(&format!("%{byte:02X}")),
         }
     }
@@ -594,6 +660,7 @@ mod tests {
             "headRefName": "feature/ABC-12-fix",
             "mergeable": "MERGEABLE",
             "mergeStateStatus": "BEHIND",
+            "viewerCanUpdateBranch": true,
             "reviewDecision": "APPROVED",
             "repository": { "name": "app", "nameWithOwner": "acme/app" },
             "author": { "login": "gporrata" },
@@ -623,6 +690,7 @@ mod tests {
         let pull_request = map_pull_request(&node, false).unwrap();
         assert_eq!(pull_request.ticket_number.as_deref(), Some("abc-12"));
         assert!(pull_request.is_behind);
+        assert!(pull_request.can_update_branch);
         assert!(!pull_request.can_be_merged);
         assert_eq!(pull_request.comment_count, 3);
         assert_eq!(pull_request.action_runs.len(), 1);

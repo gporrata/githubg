@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Local, TimeDelta, Utc};
 
 use crate::model::{
-    ActionRun, ApprovedBlockReason, IconColor, PullRequestState, PullRequestSummary, ReviewDecision,
-    Reviewer,
+    ActionRun, ApprovedBlockReason, IconColor, PullRequestState, PullRequestSummary,
+    ReviewDecision, Reviewer,
 };
 
 const FAILED_CHECK_CONCLUSIONS: [&str; 5] = [
@@ -57,7 +57,9 @@ pub fn compare_text_numerically(left: &str, right: &str) -> Ordering {
             let right_end = digit_end(&right_chars, right_index);
             let number_order = compare_digit_runs(
                 &left_chars[left_index..left_end].iter().collect::<String>(),
-                &right_chars[right_index..right_end].iter().collect::<String>(),
+                &right_chars[right_index..right_end]
+                    .iter()
+                    .collect::<String>(),
             );
             if number_order != Ordering::Equal {
                 return number_order;
@@ -97,7 +99,11 @@ fn compare_digit_runs(left: &str, right: &str) -> Ordering {
 
 fn strip_leading_zeros(value: &str) -> &str {
     let stripped = value.trim_start_matches('0');
-    if stripped.is_empty() { "0" } else { stripped }
+    if stripped.is_empty() {
+        "0"
+    } else {
+        stripped
+    }
 }
 
 pub fn compare_pull_requests(left: &PullRequestSummary, right: &PullRequestSummary) -> Ordering {
@@ -110,11 +116,15 @@ pub fn compare_pull_requests(left: &PullRequestSummary, right: &PullRequestSumma
     if branch_order != Ordering::Equal {
         return branch_order;
     }
-    let ticket_order = compare_optional_text(left.ticket_number.as_deref(), right.ticket_number.as_deref());
+    let ticket_order = compare_optional_text(
+        left.ticket_number.as_deref(),
+        right.ticket_number.as_deref(),
+    );
     if ticket_order != Ordering::Equal {
         return ticket_order;
     }
-    left.repository_name_with_owner.cmp(&right.repository_name_with_owner)
+    left.repository_name_with_owner
+        .cmp(&right.repository_name_with_owner)
 }
 
 fn compare_optional_text(left: Option<&str>, right: Option<&str>) -> Ordering {
@@ -130,7 +140,9 @@ pub fn sort_pull_requests(pull_requests: &mut [PullRequestSummary]) {
     pull_requests.sort_by(compare_pull_requests);
 }
 
-pub fn deduplicate_pull_requests(pull_requests: Vec<PullRequestSummary>) -> Vec<PullRequestSummary> {
+pub fn deduplicate_pull_requests(
+    pull_requests: Vec<PullRequestSummary>,
+) -> Vec<PullRequestSummary> {
     let mut pull_requests_by_id = BTreeMap::new();
     for pull_request in pull_requests {
         pull_requests_by_id.insert(pull_request.id.clone(), pull_request);
@@ -148,6 +160,14 @@ pub fn can_merge_from_github(state: PullRequestState, mergeable: &str, merge_sta
     state == PullRequestState::Open
         && mergeable == "MERGEABLE"
         && MERGEABLE_STATES.contains(&merge_state)
+}
+
+pub fn can_update_branch_from_github(
+    state: PullRequestState,
+    merge_state: &str,
+    viewer_can_update_branch: bool,
+) -> bool {
+    state == PullRequestState::Open && merge_state == "BEHIND" && viewer_can_update_branch
 }
 
 pub fn github_has_conflicts(mergeable: &str, merge_state: &str) -> bool {
@@ -288,7 +308,10 @@ pub fn status_icon_color(pull_requests: &[PullRequestSummary]) -> IconColor {
     }) {
         return IconColor::Red;
     }
-    if pull_requests.iter().any(|pull_request| pull_request.can_be_merged) {
+    if pull_requests
+        .iter()
+        .any(|pull_request| pull_request.can_be_merged)
+    {
         return IconColor::Green;
     }
     if pull_requests.iter().any(|pull_request| {
@@ -308,7 +331,10 @@ pub fn status_icon_color(pull_requests: &[PullRequestSummary]) -> IconColor {
     }) {
         return IconColor::Yellow;
     }
-    if pull_requests.iter().any(|pull_request| pull_request.is_draft) {
+    if pull_requests
+        .iter()
+        .any(|pull_request| pull_request.is_draft)
+    {
         return IconColor::Grey;
     }
     IconColor::White
@@ -336,7 +362,9 @@ pub fn requested_change_reviewers(reviews: &[SubmittedReview]) -> Vec<Reviewer> 
         let replace = latest_by_login
             .get(&login)
             .and_then(|existing| existing.submitted_at.as_ref())
-            .map(|submitted_at| review.submitted_at.as_deref().unwrap_or("") > submitted_at.as_str())
+            .map(|submitted_at| {
+                review.submitted_at.as_deref().unwrap_or("") > submitted_at.as_str()
+            })
             .unwrap_or(true);
         if replace {
             latest_by_login.insert(login, review.clone());
@@ -345,9 +373,7 @@ pub fn requested_change_reviewers(reviews: &[SubmittedReview]) -> Vec<Reviewer> 
     let mut reviewers: Vec<Reviewer> = latest_by_login
         .into_iter()
         .filter(|(_, review)| review.state == "CHANGES_REQUESTED")
-        .filter_map(|(login, review)| {
-            review.author_id.map(|id| Reviewer { id, login })
-        })
+        .filter_map(|(login, review)| review.author_id.map(|id| Reviewer { id, login }))
         .collect();
     reviewers.sort_by(|left, right| left.login.cmp(&right.login));
     reviewers
@@ -419,12 +445,15 @@ pub fn parse_action_run_id(url: &str) -> Option<u64> {
 }
 
 pub fn utc_date_of_local_midnight(now: DateTime<Local>) -> String {
-    let midnight = now.date_naive().and_hms_opt(0, 0, 0).unwrap_or(now.naive_local());
-    let local_midnight = midnight
-        .and_local_timezone(Local)
-        .single()
-        .unwrap_or(now);
-    local_midnight.with_timezone(&Utc).format("%Y-%m-%d").to_string()
+    let midnight = now
+        .date_naive()
+        .and_hms_opt(0, 0, 0)
+        .unwrap_or(now.naive_local());
+    let local_midnight = midnight.and_local_timezone(Local).single().unwrap_or(now);
+    local_midnight
+        .with_timezone(&Utc)
+        .format("%Y-%m-%d")
+        .to_string()
 }
 
 pub fn merged_on_local_day(merged_at: &str, now: DateTime<Local>) -> bool {
@@ -465,9 +494,10 @@ pub fn resolve_thread_disclosure(
     has_action_buttons: bool,
     can_rerun_jobs: bool,
     can_merge: bool,
+    can_update_branch: bool,
     expanded: bool,
 ) -> ThreadDisclosure {
-    let surfaces_actions = can_rerun_jobs || can_merge;
+    let surfaces_actions = can_rerun_jobs || can_merge || can_update_branch;
     let show_toggle = match (thread_count, has_action_buttons, surfaces_actions) {
         (0, false, _) => false,
         (0, _, true) => false,
@@ -497,14 +527,20 @@ mod tests {
 
     #[test]
     fn ticket_key_reads_the_first_branch_match() {
-        assert_eq!(parse_ticket_key("feature/ABC-12-fix").as_deref(), Some("abc-12"));
+        assert_eq!(
+            parse_ticket_key("feature/ABC-12-fix").as_deref(),
+            Some("abc-12")
+        );
         assert_eq!(parse_ticket_key("no-ticket"), None);
     }
 
     #[test]
     fn numeric_branch_order_ignores_case() {
         assert_eq!(compare_text_numerically("abc-2", "abc-10"), Ordering::Less);
-        assert_eq!(compare_text_numerically("Feature", "feature"), Ordering::Equal);
+        assert_eq!(
+            compare_text_numerically("Feature", "feature"),
+            Ordering::Equal
+        );
     }
 
     #[test]
@@ -552,7 +588,10 @@ mod tests {
         pull_request.checks_state = Some("PENDING".to_string());
         pull_request.is_behind = true;
         pull_request.has_conflicts = false;
-        assert_eq!(approved_block_reason(&pull_request), Some(ApprovedBlockReason::OutOfDate));
+        assert_eq!(
+            approved_block_reason(&pull_request),
+            Some(ApprovedBlockReason::OutOfDate)
+        );
         pull_request.is_behind = false;
         assert_eq!(
             approved_block_reason(&pull_request),
@@ -582,7 +621,9 @@ mod tests {
     #[test]
     fn visibility_cap_is_strictly_after_one_day() {
         let merged_at = "2026-12-01T00:00:00Z";
-        let now = DateTime::parse_from_rfc3339("2026-12-02T00:00:00Z").unwrap().with_timezone(&Utc);
+        let now = DateTime::parse_from_rfc3339("2026-12-02T00:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
         assert!(!past_merge_visibility_cap(merged_at, now));
         let later = now + TimeDelta::seconds(1);
         assert!(past_merge_visibility_cap(merged_at, later));
@@ -606,13 +647,19 @@ mod tests {
     #[test]
     fn workflow_completion_requires_every_run_to_be_finished() {
         assert!(!workflows_are_complete(&[]));
-        assert!(!workflows_are_complete(&[Some("completed"), Some("in_progress")]));
-        assert!(workflows_are_complete(&[Some("completed"), Some("completed")]));
+        assert!(!workflows_are_complete(&[
+            Some("completed"),
+            Some("in_progress")
+        ]));
+        assert!(workflows_are_complete(&[
+            Some("completed"),
+            Some("completed")
+        ]));
     }
 
     #[test]
     fn thread_disclosure_hides_an_empty_card() {
-        let panel = resolve_thread_disclosure(0, false, false, false, true);
+        let panel = resolve_thread_disclosure(0, false, false, false, false, true);
         assert_eq!(
             panel,
             ThreadDisclosure {
@@ -626,7 +673,7 @@ mod tests {
 
     #[test]
     fn thread_disclosure_shows_rerun_without_an_empty_thread_message() {
-        let panel = resolve_thread_disclosure(0, true, true, false, false);
+        let panel = resolve_thread_disclosure(0, true, true, false, false, false);
         assert!(!panel.show_toggle);
         assert!(!panel.show_threads);
         assert!(!panel.show_empty_message);
@@ -635,11 +682,11 @@ mod tests {
 
     #[test]
     fn thread_disclosure_shows_a_single_thread_without_the_toggle() {
-        let panel = resolve_thread_disclosure(1, false, false, false, false);
+        let panel = resolve_thread_disclosure(1, false, false, false, false, false);
         assert!(!panel.show_toggle);
         assert!(panel.show_threads);
         assert!(!panel.show_actions);
-        let with_review = resolve_thread_disclosure(1, true, false, false, false);
+        let with_review = resolve_thread_disclosure(1, true, false, false, false, false);
         assert!(!with_review.show_toggle);
         assert!(with_review.show_threads);
         assert!(with_review.show_actions);
@@ -647,18 +694,19 @@ mod tests {
 
     #[test]
     fn thread_disclosure_keeps_the_toggle_when_several_threads_or_a_rerun_is_present() {
-        let collapsed = resolve_thread_disclosure(3, false, false, false, false);
+        let collapsed = resolve_thread_disclosure(3, false, false, false, false, false);
         assert!(collapsed.show_toggle);
         assert!(!collapsed.show_threads);
-        let expanded = resolve_thread_disclosure(3, true, true, false, true);
+        let expanded = resolve_thread_disclosure(3, true, true, false, false, true);
         assert!(expanded.show_toggle);
         assert!(expanded.show_threads);
         assert!(!expanded.show_empty_message);
         assert!(expanded.show_actions);
-        let one_thread_with_rerun = resolve_thread_disclosure(1, true, true, false, false);
+        let one_thread_with_rerun = resolve_thread_disclosure(1, true, true, false, false, false);
         assert!(one_thread_with_rerun.show_toggle);
         assert!(!one_thread_with_rerun.show_threads);
-        let other_actions_without_threads = resolve_thread_disclosure(0, true, false, false, true);
+        let other_actions_without_threads =
+            resolve_thread_disclosure(0, true, false, false, false, true);
         assert!(other_actions_without_threads.show_toggle);
         assert!(other_actions_without_threads.show_empty_message);
         assert!(other_actions_without_threads.show_actions);
@@ -666,14 +714,51 @@ mod tests {
 
     #[test]
     fn thread_disclosure_shows_a_ready_merge_like_a_rerun() {
-        let without_threads = resolve_thread_disclosure(0, true, false, true, false);
+        let without_threads = resolve_thread_disclosure(0, true, false, true, false, false);
         assert!(!without_threads.show_toggle);
         assert!(!without_threads.show_threads);
         assert!(!without_threads.show_empty_message);
         assert!(without_threads.show_actions);
-        let one_thread = resolve_thread_disclosure(1, true, false, true, false);
+        let one_thread = resolve_thread_disclosure(1, true, false, true, false, false);
         assert!(one_thread.show_toggle);
         assert!(!one_thread.show_threads);
         assert!(!one_thread.show_actions);
+    }
+
+    #[test]
+    fn thread_disclosure_shows_an_update_like_a_merge() {
+        let without_threads = resolve_thread_disclosure(0, true, false, false, true, false);
+        assert!(!without_threads.show_toggle);
+        assert!(!without_threads.show_threads);
+        assert!(!without_threads.show_empty_message);
+        assert!(without_threads.show_actions);
+        let one_thread = resolve_thread_disclosure(1, true, false, false, true, false);
+        assert!(one_thread.show_toggle);
+        assert!(!one_thread.show_threads);
+        assert!(!one_thread.show_actions);
+    }
+
+    #[test]
+    fn branch_update_requires_an_open_pull_request_that_is_behind() {
+        assert!(can_update_branch_from_github(
+            PullRequestState::Open,
+            "BEHIND",
+            true
+        ));
+        assert!(!can_update_branch_from_github(
+            PullRequestState::Open,
+            "BEHIND",
+            false
+        ));
+        assert!(!can_update_branch_from_github(
+            PullRequestState::Open,
+            "CLEAN",
+            true
+        ));
+        assert!(!can_update_branch_from_github(
+            PullRequestState::Merged,
+            "BEHIND",
+            true
+        ));
     }
 }

@@ -1,12 +1,13 @@
 use dioxus::prelude::*;
 
 use crate::github;
+use crate::model::ApprovedBlockReason;
 use crate::model::{MergeMethod, PullRequestState, PullRequestSummary, RerunMode};
 use crate::platform::{copy_text_to_clipboard, format_created_date, open_external_url};
 use crate::pull_request_rules::{
-    approved_block_reason, card_tone, merge_label, resolve_thread_disclosure, review_label, CardTone,
+    approved_block_reason, card_tone, merge_label, resolve_thread_disclosure, review_label,
+    CardTone,
 };
-use crate::model::ApprovedBlockReason;
 
 use super::actions::{
     merge_pull_request, refresh_pull_requests, request_pull_request_reviews, rerun_workflow_runs,
@@ -48,21 +49,33 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
     let highlight_class = if highlighted { "highlighted" } else { "" };
     let running_class = if running { "running" } else { "" };
     let card_class = format!("pr-card {tone} {draft_class} {highlight_class} {running_class}");
-    let disclosure = if expanded() { "Collapse PR details" } else { "Expand PR details" };
+    let disclosure = if expanded() {
+        "Collapse PR details"
+    } else {
+        "Expand PR details"
+    };
     let created = format_created_date(&pull_request.created_at);
     let review = review_label(&pull_request);
     let merge = merge_label(&pull_request, locally_merged);
     let block_reason = approved_block_reason(&pull_request);
     let show_merge = pull_request.can_be_merged || locally_merged || merging();
     let merge_disabled = !(pull_request.can_be_merged && !merging() && !locally_merged);
-    let show_rerun = block_reason == Some(ApprovedBlockReason::FailedChecks) && !pull_request.action_runs.is_empty();
-    let show_update = block_reason == Some(ApprovedBlockReason::OutOfDate);
+    let show_rerun = block_reason == Some(ApprovedBlockReason::FailedChecks)
+        && !pull_request.action_runs.is_empty();
+    let show_update = pull_request.can_update_branch || updating();
     let thread_count = pull_request.comment_threads.len();
     let has_action_buttons = !pull_request.requested_change_reviewers.is_empty()
         || show_merge
         || show_rerun
         || show_update;
-    let thread_panel = resolve_thread_disclosure(thread_count, has_action_buttons, show_rerun, show_merge, expanded());
+    let thread_panel = resolve_thread_disclosure(
+        thread_count,
+        has_action_buttons,
+        show_rerun,
+        show_merge,
+        show_update,
+        expanded(),
+    );
     let review_pull_request_id = pull_request.id.clone();
     let merge_method_id = pull_request.id.clone();
     let merge_action_id = pull_request.id.clone();
@@ -76,7 +89,11 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
     let run_ids: Vec<u64> = pull_request.action_runs.iter().map(|run| run.id).collect();
     let open_url = pull_request.url.clone();
     let copy_url = open_url.clone();
-    let copy_label = if copied_link() { "Copied pull request link" } else { "Copy pull request link" };
+    let copy_label = if copied_link() {
+        "Copied pull request link"
+    } else {
+        "Copy pull request link"
+    };
     rsx! {
         article { class: "{card_class}", "data-pr-id": "{pull_request.id}",
             header { class: "pr-card-header",
@@ -234,7 +251,7 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
                         }
                         if show_update {
                             button {
-                                class: "review-request-button",
+                                class: "review-request-button update-branch-button",
                                 r#type: "button",
                                 disabled: updating(),
                                 onclick: move |_| {
@@ -251,7 +268,7 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
                                         updating.set(false);
                                     });
                                 },
-                                if updating() { span { class: "spin" } }
+                                {render_update_mark(updating())}
                                 if updating() { "Updating" } else { "Update Branch" }
                             }
                         }
@@ -291,6 +308,26 @@ fn render_git_mark() -> Element {
     }
 }
 
+fn render_update_mark(spinning: bool) -> Element {
+    let class = if spinning { "mark spin-mark" } else { "mark" };
+    rsx! {
+        svg {
+            class: "{class}",
+            view_box: "0 0 24 24",
+            width: "18",
+            height: "18",
+            fill: "none",
+            stroke: "currentColor",
+            stroke_width: "2",
+            stroke_linecap: "round",
+            stroke_linejoin: "round",
+            path { d: "M20.5 12a8.5 8.5 0 1 1-2.4-6" }
+            path { d: "M20.5 3.2V8h-4.8" }
+            path { d: "M12 8v4.2l2.6 1.8" }
+        }
+    }
+}
+
 fn render_copy_mark(copied: bool) -> Element {
     rsx! {
         svg {
@@ -314,7 +351,11 @@ fn render_copy_mark(copied: bool) -> Element {
 }
 
 fn render_thread_caret(expanded: bool) -> Element {
-    let path = if expanded { "m6 9 6 6 6-6" } else { "m9 18 6-6-6-6" };
+    let path = if expanded {
+        "m6 9 6 6 6-6"
+    } else {
+        "m9 18 6-6-6-6"
+    };
     rsx! {
         svg {
             class: "caret",
@@ -356,19 +397,22 @@ fn merge_choices() -> Vec<ActionChoice> {
         ActionChoice {
             value: "SQUASH".to_string(),
             label: "Squash and merge",
-            description: "The commits from this branch will be combined into one commit in the base branch.",
+            description:
+                "The commits from this branch will be combined into one commit in the base branch.",
             swatch_class: "swatch-accent",
         },
         ActionChoice {
             value: "MERGE".to_string(),
             label: "Create a merge commit",
-            description: "All commits from this branch will be added to the base branch via a merge commit.",
+            description:
+                "All commits from this branch will be added to the base branch via a merge commit.",
             swatch_class: "swatch-merge",
         },
         ActionChoice {
             value: "REBASE".to_string(),
             label: "Rebase and merge",
-            description: "The commits from this branch will be rebased and added to the base branch.",
+            description:
+                "The commits from this branch will be rebased and added to the base branch.",
             swatch_class: "swatch-rebase",
         },
     ]
@@ -385,7 +429,8 @@ fn rerun_choices() -> Vec<ActionChoice> {
         ActionChoice {
             value: "all".to_string(),
             label: "Rerun all jobs",
-            description: "Runs every job in the workflow run again, including jobs that already passed.",
+            description:
+                "Runs every job in the workflow run again, including jobs that already passed.",
             swatch_class: "swatch-merge",
         },
     ]
@@ -401,5 +446,9 @@ fn parse_merge_method(value: &str) -> Option<MergeMethod> {
 }
 
 fn parse_rerun_mode(value: &str) -> RerunMode {
-    if value == "all" { RerunMode::All } else { RerunMode::Failed }
+    if value == "all" {
+        RerunMode::All
+    } else {
+        RerunMode::Failed
+    }
 }

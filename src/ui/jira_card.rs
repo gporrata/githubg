@@ -1,6 +1,8 @@
 use dioxus::prelude::*;
 
-use crate::jira_rules::{description_label, format_story_points, jira_tone, sprint_label, JiraTone};
+use crate::jira_rules::{
+    description_label, format_story_points, jira_tone, sprint_label, JiraTone,
+};
 use crate::model::JiraTicket;
 
 use super::actions::highlight_pull_request;
@@ -9,7 +11,11 @@ use super::session::Session;
 #[component]
 pub fn JiraTicketCard(session: Signal<Session>, ticket: JiraTicket) -> Element {
     let mut expanded = use_signal(|| false);
-    let disclosure = if expanded() { "Collapse Jira ticket details" } else { "Expand Jira ticket details" };
+    let disclosure = if expanded() {
+        "Collapse Jira ticket details"
+    } else {
+        "Expand Jira ticket details"
+    };
     let tone_class = match jira_tone(&ticket.status) {
         JiraTone::Failed => "tone-failed",
         JiraTone::Done => "tone-done",

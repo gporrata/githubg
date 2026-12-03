@@ -6,11 +6,23 @@ use crate::colors::{
 
 pub fn stylesheet() -> String {
     let mut css = String::new();
-    css.push_str(&palette_block(":root, .app-shell[data-theme=\"light\"], .app-shell[data-theme=\"system\"]", LIGHT_PALETTE));
-    css.push_str(&palette_block(".app-shell[data-theme=\"dark\"], .app-shell[data-theme=\"github-dark\"]", DARK_PALETTE));
-    css.push_str(&palette_block(".app-shell[data-theme=\"solarized-light\"]", SOLARIZED_PALETTE));
+    css.push_str(&palette_block(
+        ":root, .app-shell[data-theme=\"light\"], .app-shell[data-theme=\"system\"]",
+        LIGHT_PALETTE,
+    ));
+    css.push_str(&palette_block(
+        ".app-shell[data-theme=\"dark\"], .app-shell[data-theme=\"github-dark\"]",
+        DARK_PALETTE,
+    ));
+    css.push_str(&palette_block(
+        ".app-shell[data-theme=\"solarized-light\"]",
+        SOLARIZED_PALETTE,
+    ));
     css.push_str("@media (prefers-color-scheme: dark) {");
-    css.push_str(&palette_block(".app-shell[data-theme=\"system\"]", DARK_PALETTE));
+    css.push_str(&palette_block(
+        ".app-shell[data-theme=\"system\"]",
+        DARK_PALETTE,
+    ));
     css.push_str("body { background: ");
     css.push_str(DARK_PALETTE.app_background);
     css.push_str("; } }");
@@ -100,6 +112,11 @@ body { color: var(--text); }
 .thread-toggle .caret { width: 18px; height: 18px; display: block; flex: none; }
 .thread-count { font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1; }
 .review-request-button, .choice-button, .jira-link-button, .text-button { padding: 8px 12px; }
+.update-branch-button { display: inline-flex; align-items: center; gap: 8px; color: var(--surface); background: var(--text); border-color: var(--text); }
+.update-branch-button:hover, .update-branch-button:disabled { color: var(--surface); background: var(--text); border-color: var(--text); }
+.update-branch-button:hover { background: var(--strong); border-color: var(--strong); }
+.update-branch-button .mark { width: 16px; height: 16px; display: block; flex: none; color: var(--surface); background: var(--text); }
+.update-branch-button:hover .mark { color: var(--surface); background: var(--strong); }
 .primary-button, .action-button { color: var(--accent-text); background: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; }
 .split { position: relative; display: flex; }
 .menu-backdrop { position: fixed; inset: 0; background: none; border: 0; padding: 0; z-index: 2; }
@@ -121,9 +138,10 @@ body { color: var(--text); }
 .token-field { display: flex; align-items: center; gap: 8px; }
 .countdown { font-variant-numeric: tabular-nums; min-width: 2ch; }
 .spin { width: 14px; height: 14px; border: 2px solid var(--muted); border-top-color: var(--accent); border-radius: 999px; animation: spin 0.8s linear infinite; display: inline-block; }
+.spin-mark { animation: spin 0.8s linear infinite; transform-origin: center; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px var(--warning-ring); } }
-@media (prefers-reduced-motion: reduce) { .pr-card.running, .spin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pr-card.running, .spin, .spin-mark { animation: none; } }
 "#;
 
 #[cfg(test)]
