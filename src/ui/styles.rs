@@ -44,7 +44,7 @@ fn palette_block(selector: &str, palette: Palette) -> String {
 
 fn tone_rules() -> String {
     format!(
-        ".tone-merged {{ --tone: {merged}; }} .tone-conflict {{ --tone: {conflict}; }} .tone-mergeable {{ --tone: {mergeable}; }} .tone-warning {{ --tone: var(--warning); }} .pr-card.draft {{ border-left-color: {draft}; }} .jira-card.tone-failed {{ border-left-color: {conflict}; }} .jira-card.tone-done {{ border-left-color: {merged}; }} .swatch-merge {{ background: {merge_commit}; }} .swatch-rebase {{ background: {rebase}; }} button:disabled {{ color: {disabled_text}; background: {disabled_background}; border-color: {disabled_border}; }} body {{ background: {startup}; }}",
+        ".tone-merged {{ --tone: {merged}; }} .tone-conflict {{ --tone: {conflict}; }} .tone-mergeable {{ --tone: {mergeable}; }} .tone-warning {{ --tone: var(--warning); }} .pr-card.draft {{ border-left-color: {draft}; }} .jira-card {{ --tone: var(--accent); }} .jira-card.tone-failed {{ --tone: {conflict}; }} .jira-card.tone-done {{ --tone: {merged}; }} .swatch-merge {{ background: {merge_commit}; }} .swatch-rebase {{ background: {rebase}; }} button:disabled {{ color: {disabled_text}; background: {disabled_background}; border-color: {disabled_border}; }} body {{ background: {startup}; }}",
         merged = MERGED_BORDER,
         conflict = CONFLICT_BORDER,
         mergeable = MERGEABLE_BORDER,
@@ -80,7 +80,6 @@ body { color: var(--text); }
 .card-list { display: grid; gap: 12px; }
 .pr-card, .jira-card, .menu, .empty-list { border-radius: 8px; }
 .pr-card, .jira-card { background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--tone); box-shadow: 0 1px 2px var(--shadow); padding: 14px 16px; }
-.jira-card { border-left-color: var(--accent); }
 .pr-card.highlighted { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
 .pr-card.running { border-color: var(--warning); box-shadow: 0 0 0 3px var(--warning-ring); animation: pulse 1.4s ease-in-out infinite; }
 .empty-list { min-height: 180px; display: grid; place-items: center; text-align: center; border: 1px dashed var(--border); background: var(--surface); padding: 24px; }
@@ -92,6 +91,10 @@ body { color: var(--text); }
 .pr-card-header a, .thread-heading a, .jira-link-button, .text-link { color: var(--link); }
 .icon-button, .expand-button, .choice-button, .review-request-button, .jira-link-button, .text-button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; }
 .expand-button, .icon-button { width: 36px; height: 36px; display: grid; place-items: center; }
+.thread-toggle { font: inherit; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.thread-toggle:hover { background: var(--hover); }
+.thread-toggle .caret { width: 18px; height: 18px; display: block; flex: none; }
+.thread-count { font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1; }
 .review-request-button, .choice-button, .jira-link-button, .text-button { padding: 8px 12px; }
 .primary-button, .action-button { color: var(--accent-text); background: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; }
 .split { position: relative; display: flex; }
@@ -145,5 +148,15 @@ mod tests {
             }
             index += 1;
         }
+    }
+
+    #[test]
+    fn jira_cards_take_their_left_border_from_the_status_tone() {
+        let css = stylesheet();
+        assert!(css.contains(".jira-card { --tone: var(--accent); }"));
+        assert!(css.contains(".jira-card.tone-failed { --tone: #c83f49; }"));
+        assert!(css.contains(".jira-card.tone-done { --tone: #60a5fa; }"));
+        assert!(css.contains("border-left: 5px solid var(--tone)"));
+        assert!(!css.contains(".jira-card { border-left-color"));
     }
 }

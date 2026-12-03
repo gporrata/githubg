@@ -3,7 +3,9 @@ use dioxus::prelude::*;
 use crate::github;
 use crate::model::{MergeMethod, PullRequestState, PullRequestSummary, RerunMode};
 use crate::platform::format_created_date;
-use crate::pull_request_rules::{approved_block_reason, card_tone, merge_label, review_label, CardTone};
+use crate::pull_request_rules::{
+    approved_block_reason, card_tone, merge_label, resolve_thread_disclosure, review_label, CardTone,
+};
 use crate::model::ApprovedBlockReason;
 
 use super::actions::{
@@ -53,6 +55,12 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
     let merge_disabled = !(pull_request.can_be_merged && !merging() && !locally_merged);
     let show_rerun = block_reason == Some(ApprovedBlockReason::FailedChecks) && !pull_request.action_runs.is_empty();
     let show_update = block_reason == Some(ApprovedBlockReason::OutOfDate);
+    let thread_count = pull_request.comment_threads.len();
+    let has_action_buttons = !pull_request.requested_change_reviewers.is_empty()
+        || show_merge
+        || show_rerun
+        || show_update;
+    let thread_panel = resolve_thread_disclosure(thread_count, has_action_buttons, show_rerun, expanded());
     let review_pull_request_id = pull_request.id.clone();
     let merge_method_id = pull_request.id.clone();
     let merge_action_id = pull_request.id.clone();
@@ -67,13 +75,16 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
     rsx! {
         article { class: "{card_class}", "data-pr-id": "{pull_request.id}",
             header { class: "pr-card-header",
-                button {
-                    class: "expand-button",
-                    r#type: "button",
-                    aria_label: "{disclosure}",
-                    aria_expanded: if expanded() { "true" } else { "false" },
-                    onclick: move |_| expanded.set(!expanded()),
-                    if expanded() { "▾" } else { "▸" }
+                if thread_panel.show_toggle {
+                    button {
+                        class: "thread-toggle",
+                        r#type: "button",
+                        aria_label: "{disclosure}",
+                        aria_expanded: if expanded() { "true" } else { "false" },
+                        onclick: move |_| expanded.set(!expanded()),
+                        {render_thread_caret(expanded())}
+                        span { class: "thread-count", "{thread_count}" }
+                    }
                 }
                 div { class: "pr-title-block",
                     h3 { "{pull_request.title}" }
@@ -91,15 +102,17 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
                 div { dt { "Review" } dd { "{review}" } }
                 div { dt { "Merge" } dd { "{merge}" } }
             }
-            if expanded() {
+            if thread_panel.show_threads || thread_panel.show_empty_message || thread_panel.show_actions {
                 div { class: "thread-list",
-                    if pull_request.comment_threads.is_empty() {
+                    if thread_panel.show_empty_message {
                         div { class: "empty-thread-list", "No review threads." }
-                    } else {
+                    }
+                    if thread_panel.show_threads {
                         for thread in pull_request.comment_threads.iter().cloned() {
                             ThreadRow { key: "{thread.id}", path: thread.path.clone(), line: thread.line, body: thread.comments.first().map(|comment| comment.body_text.clone()).unwrap_or_default(), url: thread.comments.first().map(|comment| comment.url.clone()).unwrap_or_default() }
                         }
                     }
+                    if thread_panel.show_actions {
                     div { class: "merge-row",
                         if !pull_request.requested_change_reviewers.is_empty() {
                             button {
@@ -213,8 +226,27 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
                         if let Some(message) = update_error() { p { class: "action-error", "{message}" } }
                         if let Some(message) = rerun_error() { p { class: "action-error", "{message}" } }
                     }
+                    }
                 }
             }
+        }
+    }
+}
+
+fn render_thread_caret(expanded: bool) -> Element {
+    let path = if expanded { "m6 9 6 6 6-6" } else { "m9 18 6-6-6-6" };
+    rsx! {
+        svg {
+            class: "caret",
+            view_box: "0 0 24 24",
+            width: "18",
+            height: "18",
+            fill: "none",
+            stroke: "currentColor",
+            stroke_width: "2",
+            stroke_linecap: "round",
+            stroke_linejoin: "round",
+            path { d: "{path}" }
         }
     }
 }

@@ -452,6 +452,42 @@ pub fn pull_request_link_matches(pull_request: &PullRequestSummary, ticket_key: 
         || pull_request.title.to_ascii_lowercase().contains(&key)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThreadDisclosure {
+    pub show_toggle: bool,
+    pub show_threads: bool,
+    pub show_empty_message: bool,
+    pub show_actions: bool,
+}
+
+pub fn resolve_thread_disclosure(
+    thread_count: usize,
+    has_action_buttons: bool,
+    can_rerun_jobs: bool,
+    expanded: bool,
+) -> ThreadDisclosure {
+    let show_toggle = match (thread_count, has_action_buttons, can_rerun_jobs) {
+        (0, false, _) => false,
+        (0, _, true) => false,
+        (1, _, false) => false,
+        _ => true,
+    };
+    if !show_toggle {
+        return ThreadDisclosure {
+            show_toggle: false,
+            show_threads: thread_count == 1 && !can_rerun_jobs,
+            show_empty_message: false,
+            show_actions: has_action_buttons || can_rerun_jobs,
+        };
+    }
+    ThreadDisclosure {
+        show_toggle: true,
+        show_threads: expanded && thread_count > 0,
+        show_empty_message: expanded && thread_count == 0,
+        show_actions: expanded && has_action_buttons,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -570,5 +606,59 @@ mod tests {
         assert!(!workflows_are_complete(&[]));
         assert!(!workflows_are_complete(&[Some("completed"), Some("in_progress")]));
         assert!(workflows_are_complete(&[Some("completed"), Some("completed")]));
+    }
+
+    #[test]
+    fn thread_disclosure_hides_an_empty_card() {
+        let panel = resolve_thread_disclosure(0, false, false, true);
+        assert_eq!(
+            panel,
+            ThreadDisclosure {
+                show_toggle: false,
+                show_threads: false,
+                show_empty_message: false,
+                show_actions: false,
+            }
+        );
+    }
+
+    #[test]
+    fn thread_disclosure_shows_rerun_without_an_empty_thread_message() {
+        let panel = resolve_thread_disclosure(0, true, true, false);
+        assert!(!panel.show_toggle);
+        assert!(!panel.show_threads);
+        assert!(!panel.show_empty_message);
+        assert!(panel.show_actions);
+    }
+
+    #[test]
+    fn thread_disclosure_shows_a_single_thread_without_the_toggle() {
+        let panel = resolve_thread_disclosure(1, false, false, false);
+        assert!(!panel.show_toggle);
+        assert!(panel.show_threads);
+        assert!(!panel.show_actions);
+        let with_merge = resolve_thread_disclosure(1, true, false, false);
+        assert!(!with_merge.show_toggle);
+        assert!(with_merge.show_threads);
+        assert!(with_merge.show_actions);
+    }
+
+    #[test]
+    fn thread_disclosure_keeps_the_toggle_when_several_threads_or_a_rerun_is_present() {
+        let collapsed = resolve_thread_disclosure(3, false, false, false);
+        assert!(collapsed.show_toggle);
+        assert!(!collapsed.show_threads);
+        let expanded = resolve_thread_disclosure(3, true, true, true);
+        assert!(expanded.show_toggle);
+        assert!(expanded.show_threads);
+        assert!(!expanded.show_empty_message);
+        assert!(expanded.show_actions);
+        let one_thread_with_rerun = resolve_thread_disclosure(1, true, true, false);
+        assert!(one_thread_with_rerun.show_toggle);
+        assert!(!one_thread_with_rerun.show_threads);
+        let merge_without_threads = resolve_thread_disclosure(0, true, false, true);
+        assert!(merge_without_threads.show_toggle);
+        assert!(merge_without_threads.show_empty_message);
+        assert!(merge_without_threads.show_actions);
     }
 }

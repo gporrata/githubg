@@ -306,26 +306,37 @@ is white and the card uses the quiet border. Its merge label is still
 
 ## Pull request card
 
-The card is collapsed at first. The header is a disclosure control, the title,
-a meta line, and a GitHub link.
+The card starts collapsed. The header is the title, a meta line, and a GitHub
+link. A disclosure control sits before the title when the rules below include
+it.
 
 The disclosure control is named `Expand PR details` or `Collapse PR details`.
-The meta line shows `owner/name`, `#<number>`, and the branch name. The GitHub
+Collapsed, it shows a right-pointing chevron. Expanded, it shows a downward
+chevron. The number of review threads on the card sits beside the chevron. The
+meta line shows `owner/name`, `#<number>`, and the branch name. The GitHub
 link opens the pull request URL. Its visible label is `GitHub`.
+
+The disclosure is absent when the card has no review threads and no action
+buttons. It is absent when the card has no review threads and workflow jobs
+can be rerun. That card shows the action row, and it leaves out
+`No review threads.` It is absent when the card has one review thread and
+workflow jobs cannot be rerun. That card shows the thread, and it shows the
+action row when one of the actions below applies.
 
 Under the header, four facts read Created, Comments, Review, and Merge.
 Created uses the user's locale with a short month, a numeric day, and a numeric
 year. Review and Merge use the labels above.
 
-The expanded card lists review threads. Each thread shows `path` or `path:line`
-when a line is present, the first comment's body, and a `Thread` link to that
-comment's URL. A thread with no comment text uses `No comment text available.`
-and has no Thread link. Resolved and outdated threads stay in the list. They
-have no extra label. Their effect on color and review text is the state rules
-above. When the page contains no threads, the card shows `No review threads.`
+When the disclosure is present, review threads and the action row appear only
+while it is expanded. Each thread shows `path` or `path:line` when a line is
+present, the first comment's body, and a `Thread` link to that comment's URL.
+A thread with no comment text uses `No comment text available.` and has no
+Thread link. Resolved and outdated threads stay in the list. They have no
+extra label. Their effect on color and review text is the state rules above.
+An expanded card whose loaded page contains no threads says `No review threads.`
 
-The expanded card then shows the action row described below. Action errors use
-danger text and stay until the next attempt.
+Action errors use danger text and stay until the next attempt. They appear
+with the action row.
 
 ### Request re-review
 
