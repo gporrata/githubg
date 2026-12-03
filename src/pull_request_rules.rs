@@ -464,9 +464,11 @@ pub fn resolve_thread_disclosure(
     thread_count: usize,
     has_action_buttons: bool,
     can_rerun_jobs: bool,
+    can_merge: bool,
     expanded: bool,
 ) -> ThreadDisclosure {
-    let show_toggle = match (thread_count, has_action_buttons, can_rerun_jobs) {
+    let surfaces_actions = can_rerun_jobs || can_merge;
+    let show_toggle = match (thread_count, has_action_buttons, surfaces_actions) {
         (0, false, _) => false,
         (0, _, true) => false,
         (1, _, false) => false,
@@ -475,9 +477,9 @@ pub fn resolve_thread_disclosure(
     if !show_toggle {
         return ThreadDisclosure {
             show_toggle: false,
-            show_threads: thread_count == 1 && !can_rerun_jobs,
+            show_threads: thread_count == 1 && !surfaces_actions,
             show_empty_message: false,
-            show_actions: has_action_buttons || can_rerun_jobs,
+            show_actions: has_action_buttons || surfaces_actions,
         };
     }
     ThreadDisclosure {
@@ -610,7 +612,7 @@ mod tests {
 
     #[test]
     fn thread_disclosure_hides_an_empty_card() {
-        let panel = resolve_thread_disclosure(0, false, false, true);
+        let panel = resolve_thread_disclosure(0, false, false, false, true);
         assert_eq!(
             panel,
             ThreadDisclosure {
@@ -624,7 +626,7 @@ mod tests {
 
     #[test]
     fn thread_disclosure_shows_rerun_without_an_empty_thread_message() {
-        let panel = resolve_thread_disclosure(0, true, true, false);
+        let panel = resolve_thread_disclosure(0, true, true, false, false);
         assert!(!panel.show_toggle);
         assert!(!panel.show_threads);
         assert!(!panel.show_empty_message);
@@ -633,32 +635,45 @@ mod tests {
 
     #[test]
     fn thread_disclosure_shows_a_single_thread_without_the_toggle() {
-        let panel = resolve_thread_disclosure(1, false, false, false);
+        let panel = resolve_thread_disclosure(1, false, false, false, false);
         assert!(!panel.show_toggle);
         assert!(panel.show_threads);
         assert!(!panel.show_actions);
-        let with_merge = resolve_thread_disclosure(1, true, false, false);
-        assert!(!with_merge.show_toggle);
-        assert!(with_merge.show_threads);
-        assert!(with_merge.show_actions);
+        let with_review = resolve_thread_disclosure(1, true, false, false, false);
+        assert!(!with_review.show_toggle);
+        assert!(with_review.show_threads);
+        assert!(with_review.show_actions);
     }
 
     #[test]
     fn thread_disclosure_keeps_the_toggle_when_several_threads_or_a_rerun_is_present() {
-        let collapsed = resolve_thread_disclosure(3, false, false, false);
+        let collapsed = resolve_thread_disclosure(3, false, false, false, false);
         assert!(collapsed.show_toggle);
         assert!(!collapsed.show_threads);
-        let expanded = resolve_thread_disclosure(3, true, true, true);
+        let expanded = resolve_thread_disclosure(3, true, true, false, true);
         assert!(expanded.show_toggle);
         assert!(expanded.show_threads);
         assert!(!expanded.show_empty_message);
         assert!(expanded.show_actions);
-        let one_thread_with_rerun = resolve_thread_disclosure(1, true, true, false);
+        let one_thread_with_rerun = resolve_thread_disclosure(1, true, true, false, false);
         assert!(one_thread_with_rerun.show_toggle);
         assert!(!one_thread_with_rerun.show_threads);
-        let merge_without_threads = resolve_thread_disclosure(0, true, false, true);
-        assert!(merge_without_threads.show_toggle);
-        assert!(merge_without_threads.show_empty_message);
-        assert!(merge_without_threads.show_actions);
+        let other_actions_without_threads = resolve_thread_disclosure(0, true, false, false, true);
+        assert!(other_actions_without_threads.show_toggle);
+        assert!(other_actions_without_threads.show_empty_message);
+        assert!(other_actions_without_threads.show_actions);
+    }
+
+    #[test]
+    fn thread_disclosure_shows_a_ready_merge_like_a_rerun() {
+        let without_threads = resolve_thread_disclosure(0, true, false, true, false);
+        assert!(!without_threads.show_toggle);
+        assert!(!without_threads.show_threads);
+        assert!(!without_threads.show_empty_message);
+        assert!(without_threads.show_actions);
+        let one_thread = resolve_thread_disclosure(1, true, false, true, false);
+        assert!(one_thread.show_toggle);
+        assert!(!one_thread.show_threads);
+        assert!(!one_thread.show_actions);
     }
 }

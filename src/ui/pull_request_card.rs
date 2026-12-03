@@ -62,7 +62,7 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
         || show_merge
         || show_rerun
         || show_update;
-    let thread_panel = resolve_thread_disclosure(thread_count, has_action_buttons, show_rerun, expanded());
+    let thread_panel = resolve_thread_disclosure(thread_count, has_action_buttons, show_rerun, show_merge, expanded());
     let review_pull_request_id = pull_request.id.clone();
     let merge_method_id = pull_request.id.clone();
     let merge_action_id = pull_request.id.clone();

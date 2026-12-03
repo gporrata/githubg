@@ -322,10 +322,12 @@ successful copy the mark becomes a check and the name becomes
 
 The disclosure is absent when the card has no review threads and no action
 buttons. It is absent when the card has no review threads and workflow jobs
-can be rerun. That card shows the action row, and it leaves out
-`No review threads.` It is absent when the card has one review thread and
-workflow jobs cannot be rerun. That card shows the thread, and it shows the
-action row when one of the actions below applies.
+can be rerun, and when the card has no review threads and the merge control
+is shown. That card shows the action row, and it leaves out
+`No review threads.` It is absent when the card has one review thread,
+workflow jobs cannot be rerun, and the merge control is hidden. That card
+shows the thread, and it shows the action row when one of the actions below
+applies.
 
 Under the header, four facts read Created, Comments, Review, and Merge.
 Created uses the user's locale with a short month, a numeric day, and a numeric
