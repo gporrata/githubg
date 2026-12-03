@@ -91,6 +91,10 @@ body { color: var(--text); }
 .pr-card-header a, .thread-heading a, .jira-link-button, .text-link { color: var(--link); }
 .icon-button, .expand-button, .choice-button, .review-request-button, .jira-link-button, .text-button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px; }
 .expand-button, .icon-button { width: 36px; height: 36px; display: grid; place-items: center; }
+.pr-link-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.pr-link-actions .icon-button { width: 32px; height: 32px; padding: 0; --mark-cut: var(--surface); }
+.pr-link-actions .icon-button:hover { background: var(--hover); --mark-cut: var(--hover); }
+.pr-link-actions .mark { width: 18px; height: 18px; display: block; }
 .thread-toggle { font: inherit; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
 .thread-toggle:hover { background: var(--hover); }
 .thread-toggle .caret { width: 18px; height: 18px; display: block; flex: none; }

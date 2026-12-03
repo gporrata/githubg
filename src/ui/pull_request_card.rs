@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 
 use crate::github;
 use crate::model::{MergeMethod, PullRequestState, PullRequestSummary, RerunMode};
-use crate::platform::format_created_date;
+use crate::platform::{copy_text_to_clipboard, format_created_date, open_external_url};
 use crate::pull_request_rules::{
     approved_block_reason, card_tone, merge_label, resolve_thread_disclosure, review_label, CardTone,
 };
@@ -28,6 +28,8 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
     let mut rerun_error = use_signal(|| None::<String>);
     let mut merge_method = use_signal(|| github::store().merge_method(&pull_request.id));
     let mut rerun_mode = use_signal(|| RerunMode::Failed);
+    let mut copied_link = use_signal(|| false);
+    let mut copy_generation = use_signal(|| 0u32);
     let locally_merged = session.read().locally_merged.contains(&pull_request.id);
     let highlighted = session.read().highlighted_id.as_deref() == Some(pull_request.id.as_str());
     let running = merging()
@@ -72,6 +74,9 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
         .map(|reviewer| reviewer.id.clone())
         .collect();
     let run_ids: Vec<u64> = pull_request.action_runs.iter().map(|run| run.id).collect();
+    let open_url = pull_request.url.clone();
+    let copy_url = open_url.clone();
+    let copy_label = if copied_link() { "Copied pull request link" } else { "Copy pull request link" };
     rsx! {
         article { class: "{card_class}", "data-pr-id": "{pull_request.id}",
             header { class: "pr-card-header",
@@ -94,7 +99,36 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
                         span { "{pull_request.branch_name}" }
                     }
                 }
-                a { href: "{pull_request.url}", target: "_blank", rel: "noreferrer", "GitHub" }
+                div { class: "pr-link-actions",
+                    button {
+                        class: "icon-button",
+                        r#type: "button",
+                        aria_label: "Open on GitHub",
+                        onclick: move |_| open_external_url(&open_url),
+                        {render_git_mark()}
+                    }
+                    button {
+                        class: "icon-button",
+                        r#type: "button",
+                        aria_label: "{copy_label}",
+                        onclick: move |_| {
+                            let url = copy_url.clone();
+                            spawn(async move {
+                                if !copy_text_to_clipboard(&url).await {
+                                    return;
+                                }
+                                let generation = copy_generation() + 1;
+                                copy_generation.set(generation);
+                                copied_link.set(true);
+                                tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+                                if copy_generation() == generation {
+                                    copied_link.set(false);
+                                }
+                            });
+                        },
+                        {render_copy_mark(copied_link())}
+                    }
+                }
             }
             dl { class: "pr-facts",
                 div { dt { "Created" } dd { "{created}" } }
@@ -228,6 +262,52 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
                     }
                     }
                 }
+            }
+        }
+    }
+}
+
+fn render_git_mark() -> Element {
+    rsx! {
+        svg {
+            class: "mark",
+            view_box: "0 0 24 24",
+            width: "18",
+            height: "18",
+            path { fill: "currentColor", d: "M12 1.2 22.8 12 12 22.8 1.2 12Z" }
+            g {
+                fill: "var(--mark-cut)",
+                stroke: "var(--mark-cut)",
+                stroke_width: "2.15",
+                stroke_linecap: "round",
+                stroke_linejoin: "round",
+                path { fill: "none", d: "M3.4 1 10.15 7.75 10.15 16.7" }
+                path { fill: "none", d: "M10.15 7.75 16.45 12.55" }
+                circle { cx: "10.15", cy: "7.75", r: "1.8", stroke: "none" }
+                circle { cx: "10.15", cy: "16.7", r: "1.8", stroke: "none" }
+                circle { cx: "16.45", cy: "12.55", r: "1.8", stroke: "none" }
+            }
+        }
+    }
+}
+
+fn render_copy_mark(copied: bool) -> Element {
+    rsx! {
+        svg {
+            class: "mark",
+            view_box: "0 0 24 24",
+            width: "18",
+            height: "18",
+            fill: "none",
+            stroke: "currentColor",
+            stroke_width: "2",
+            stroke_linecap: "round",
+            stroke_linejoin: "round",
+            if copied {
+                path { d: "M5 12.5 10 17.5 19 7" }
+            } else {
+                rect { x: "9", y: "9", width: "11", height: "11", rx: "2" }
+                path { d: "M5 15V5h10" }
             }
         }
     }

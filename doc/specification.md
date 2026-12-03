@@ -306,15 +306,19 @@ is white and the card uses the quiet border. Its merge label is still
 
 ## Pull request card
 
-The card starts collapsed. The header is the title, a meta line, and a GitHub
-link. A disclosure control sits before the title when the rules below include
-it.
+The card starts collapsed. The header is the title, a meta line, and two icon
+buttons. A disclosure control sits before the title when the rules below
+include it.
 
 The disclosure control is named `Expand PR details` or `Collapse PR details`.
 Collapsed, it shows a right-pointing chevron. Expanded, it shows a downward
 chevron. The number of review threads on the card sits beside the chevron. The
-meta line shows `owner/name`, `#<number>`, and the branch name. The GitHub
-link opens the pull request URL. Its visible label is `GitHub`.
+meta line shows `owner/name`, `#<number>`, and the branch name. The first icon
+button shows a git mark and is named `Open on GitHub`. It opens the pull
+request URL in the browser. The button beside it shows a copy mark and is
+named `Copy pull request link`. It copies that URL to the clipboard. After a
+successful copy the mark becomes a check and the name becomes
+`Copied pull request link` until the check clears.
 
 The disclosure is absent when the card has no review threads and no action
 buttons. It is absent when the card has no review threads and workflow jobs

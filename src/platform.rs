@@ -24,6 +24,18 @@ pub fn apply_status_icon(color: IconColor, open_count: usize) {
     macos::apply_dock_icon(icon_png(color), open_count);
 }
 
+pub fn open_external_url(url: &str) {
+    let _ = open::that(url);
+}
+
+pub async fn copy_text_to_clipboard(text: &str) -> bool {
+    let encoded = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".to_string());
+    let script = format!(
+        "(async function() {{ var value = {encoded}; try {{ if (navigator.clipboard && navigator.clipboard.writeText) {{ await navigator.clipboard.writeText(value); return true; }} }} catch (error) {{}} var area = document.createElement('textarea'); area.value = value; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.left = '-9999px'; document.body.appendChild(area); area.focus(); area.select(); var copied = document.execCommand('copy'); area.remove(); return copied; }})()"
+    );
+    dioxus::document::eval(&script).join().await.unwrap_or(false)
+}
+
 pub fn present_window() {
     let desktop = dioxus::desktop::window();
     if desktop.is_minimized() {
