@@ -202,6 +202,7 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
                                         github::store().set_merge_method(&merge_method_id, method);
                                     }
                                 },
+                                show_merge_mark: true,
                                 on_action: move |_| {
                                     if merge_disabled || merging() { return; }
                                     merging.set(true);
@@ -231,6 +232,7 @@ pub fn PullRequestCard(session: Signal<Session>, pull_request: PullRequestSummar
                                 choices: rerun_choices(),
                                 selected: rerun_mode().value().to_string(),
                                 on_select: move |value: String| rerun_mode.set(parse_rerun_mode(&value)),
+                                show_merge_mark: false,
                                 on_action: move |_| {
                                     if rerunning() { return; }
                                     rerunning.set(true);

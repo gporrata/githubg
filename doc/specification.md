@@ -365,6 +365,15 @@ second part opens the method menu. The menu closes on a choice, on Escape, and
 on a pointer press outside the control. Each choice shows a color swatch, a
 label, and a description. The selected choice is marked.
 
+The main button shows a merge-request icon beside its label. The mark is two
+circles on a vertical line, with a second branch that leaves the upper right
+and joins that line. The icon uses the button text color.
+
+That main button and `Update Branch` use one font size, 13.5px. That size is
+the average of the 16px size `Update Branch` inherits and the 11px
+small-control size the merge button used before the two were matched. The
+method menu and the rerun control keep their own sizes.
+
 | Method | Menu label and button label | Description | Color |
 | --- | --- | --- | --- |
 | `SQUASH` | `Squash and merge` | The commits from this branch will be combined into one commit in the base branch. | accent |
@@ -406,7 +415,8 @@ job.
 `Update Branch` is shown when the pull request is open, its merge state is
 `BEHIND`, and GitHub reports `viewerCanUpdateBranch`. The button stays visible
 while the update runs. It shows an update icon, a clock with a circular arrow,
-beside the label `Update Branch`. The button fill is the text color, which
+beside the label `Update Branch`. Its label uses the same 13.5px size as the
+merge button. The button fill is the text color, which
 contrasts with the card surface. The label and the icon use the surface color.
 The icon's own background is the button fill.
 
@@ -636,7 +646,8 @@ then replaced with the stored value.
 The header, footer, and collapsed card facts use the subtle surface or the
 surface. Meta lines, fact labels, and the countdown use muted text. Fact labels
 are uppercase. Links and the Jira pull request buttons use the link color.
-Primary buttons use accent text on the accent color.
+Primary buttons use accent text on the accent color. The merge button's main
+part and `Update Branch` share a 13.5px label.
 
 ## External interfaces
 

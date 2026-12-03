@@ -112,12 +112,15 @@ body { color: var(--text); }
 .thread-toggle .caret { width: 18px; height: 18px; display: block; flex: none; }
 .thread-count { font-variant-numeric: tabular-nums; font-size: 13px; line-height: 1; }
 .review-request-button, .choice-button, .jira-link-button, .text-button { padding: 8px 12px; }
+.update-branch-button, .merge-action-button { font-size: 13.5px; }
 .update-branch-button { display: inline-flex; align-items: center; gap: 8px; color: var(--surface); background: var(--text); border-color: var(--text); }
 .update-branch-button:hover, .update-branch-button:disabled { color: var(--surface); background: var(--text); border-color: var(--text); }
 .update-branch-button:hover { background: var(--strong); border-color: var(--strong); }
 .update-branch-button .mark { width: 16px; height: 16px; display: block; flex: none; color: var(--surface); background: var(--text); }
 .update-branch-button:hover .mark { color: var(--surface); background: var(--strong); }
 .primary-button, .action-button { color: var(--accent-text); background: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 12px; }
+.merge-action-button { display: inline-flex; align-items: center; gap: 8px; }
+.merge-action-button .mark { width: 16px; height: 16px; display: block; flex: none; }
 .split { position: relative; display: flex; }
 .menu-backdrop { position: fixed; inset: 0; background: none; border: 0; padding: 0; z-index: 2; }
 .menu { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 3; width: 320px; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: 0 8px 24px var(--shadow); padding: 8px; display: grid; gap: 8px; }
@@ -180,5 +183,11 @@ mod tests {
         assert!(css.contains(".jira-card.tone-done { --tone: #60a5fa; }"));
         assert!(css.contains("border-left: 5px solid var(--tone)"));
         assert!(!css.contains(".jira-card { border-left-color"));
+    }
+
+    #[test]
+    fn update_and_merge_share_the_averaged_label_size() {
+        let css = stylesheet();
+        assert!(css.contains(".update-branch-button, .merge-action-button { font-size: 13.5px; }"));
     }
 }
