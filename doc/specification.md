@@ -25,7 +25,9 @@ process then exits.
 Closing the last window quits the application, except on macOS, where the
 process keeps running and opening the application again shows the window.
 
-On startup the application reads a GitHub token from `gh auth token`. The token
+On startup the application reads a GitHub token from `gh auth token`. It finds
+`gh` on `PATH`, then in `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin`.
+A launch from the Dock does not include the shell `PATH`. The token
 is kept for the life of the process. The application does not ask the user for
 a personal access token and does not write one to its own store. When the
 GitHub CLI is missing, the command fails, or the token is empty, the
